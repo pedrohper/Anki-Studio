@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { useAnkiStatus, useHasAiAccess } from "@/hooks/use-studio";
 import { cn } from "@/lib/utils";
-import { Logo, LogoMark } from "../logo";
+import { Logo, LogoMark } from "../common/logo";
 import { StepAnki } from "./step-anki";
 import { StepData } from "./step-data";
 import { StepKey } from "./step-key";

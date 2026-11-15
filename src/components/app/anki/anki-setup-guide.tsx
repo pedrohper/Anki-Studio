@@ -12,7 +12,7 @@ import { useEffect } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useAnkiStatus } from "@/hooks/use-studio";
 import { cn } from "@/lib/utils";
-import { CopyButton } from "./copy-button";
+import { CopyButton } from "../common/copy-button";
 
 export const ANKI_CONNECT_CODE = "2055492159";
 
@@ -140,7 +140,7 @@ export function AnkiSetupGuide({
   className,
   liveCheck = false,
 }: {
-  mode: "direct" | "proxy";
+  mode: "direct" | "proxy" | "auto";
   className?: string;
   /** Mostra no fim um aviso que fica verde quando o Anki conecta. */
   liveCheck?: boolean;
@@ -241,7 +241,7 @@ export function AnkiSetupGuide({
           </p>
         </Step>
 
-        {mode === "direct" && (
+        {mode !== "proxy" && (
           <Step number={6} title="Libere este site no AnkiConnect">
             <p>
               Como você está usando o site pela internet, o AnkiConnect precisa saber que pode confiar nele. No Anki:{" "}

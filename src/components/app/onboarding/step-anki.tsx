@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAnkiClient, useAnkiStatus } from "@/hooks/use-studio";
 import { updateSettings, useSettings } from "@/lib/client/settings";
-import { AnkiSetupGuide } from "../anki-setup-guide";
+import { AnkiSetupGuide } from "../anki/anki-setup-guide";
 import { StepHeader } from "./step-header";
 
 export const StepAnki = forwardRef<HTMLHeadingElement>(function StepAnki(_props, ref) {

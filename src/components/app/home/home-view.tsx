@@ -19,9 +19,9 @@ import { useSettings } from "@/lib/client/settings";
 import { belongsTo, groupDecks } from "@/lib/shared/decks";
 import { greetingFor, lastNDays, studyStreak, sumDue, toIsoDay } from "@/lib/shared/stats";
 import { tabForDeck } from "@/lib/tab-match";
+import type { GenerationDraft } from "../cards/material-input";
 import { LevelCard } from "../game/level-card";
-import type { GenerationDraft } from "../material-input";
-import { useWeakSpotsCache } from "../weak-spots-view";
+import { useWeakSpotsCache } from "../weak-spots/weak-spots-view";
 import { QuickCapture } from "./quick-capture";
 import { ReviewsChart } from "./reviews-chart";
 

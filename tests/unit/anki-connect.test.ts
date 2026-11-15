@@ -100,6 +100,25 @@ describe("sendCards", () => {
     });
     await expect(client.invoke("version")).rejects.toMatchObject({ kind: "offline" });
   });
+
+  it("no modo auto, faz fallback para direct quando o proxy está offline", async () => {
+    const urls: string[] = [];
+    const client = createAnkiClient({
+      mode: "auto",
+      url: "http://127.0.0.1:8765",
+      fetchImpl: (async (target: string | URL | Request) => {
+        const url = String(target);
+        urls.push(url);
+        if (url === "/api/anki") {
+          return new Response(JSON.stringify({ error: { message: "Anki fechado no servidor." } }), { status: 503 });
+        }
+        return new Response(JSON.stringify({ result: ["Inglês"], error: null }));
+      }) as typeof fetch,
+    });
+    await expect(client.invoke<string[]>("deckNames")).resolves.toEqual(["Inglês"]);
+    await expect(client.invoke<string[]>("deckNames")).resolves.toEqual(["Inglês"]);
+    expect(urls).toEqual(["/api/anki", "http://127.0.0.1:8765", "http://127.0.0.1:8765"]);
+  });
 });
 
 describe("helpers", () => {

@@ -21,7 +21,7 @@ export class AnkiError extends Error {
 }
 
 export interface AnkiClientOptions {
-  mode: "direct" | "proxy";
+  mode: "direct" | "proxy" | "auto";
   url: string;
   key?: string;
   fetchImpl?: typeof fetch;
@@ -33,11 +33,12 @@ interface RawResponse {
 }
 
 export function createAnkiClient({ mode, url, key, fetchImpl = fetch }: AnkiClientOptions) {
-  async function raw(action: string, params?: Record<string, unknown>): Promise<RawResponse> {
-    const body = JSON.stringify({ action, version: 6, ...(params ? { params } : {}), ...(key ? { key } : {}) });
+  let activeMode: "direct" | "proxy" = mode === "direct" ? "direct" : "proxy";
+
+  async function postTo(target: "direct" | "proxy", body: string): Promise<RawResponse> {
     let response: Response;
     try {
-      response = await fetchImpl(mode === "proxy" ? "/api/anki" : url, {
+      response = await fetchImpl(target === "proxy" ? "/api/anki" : url, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body,
@@ -53,6 +54,20 @@ export function createAnkiClient({ mode, url, key, fetchImpl = fetch }: AnkiClie
       throw new AnkiError(message, "offline");
     }
     return data;
+  }
+
+  async function raw(action: string, params?: Record<string, unknown>): Promise<RawResponse> {
+    const body = JSON.stringify({ action, version: 6, ...(params ? { params } : {}), ...(key ? { key } : {}) });
+    try {
+      return await postTo(activeMode, body);
+    } catch (error) {
+      if (mode === "auto" && activeMode === "proxy" && error instanceof AnkiError && error.kind === "offline") {
+        const result = await postTo("direct", body);
+        activeMode = "direct";
+        return result;
+      }
+      throw error;
+    }
   }
 
   async function invoke<T>(action: string, params?: Record<string, unknown>): Promise<T> {

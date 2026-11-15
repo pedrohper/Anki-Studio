@@ -44,6 +44,7 @@ export async function isValidSession(cookie: string | undefined, secret: string)
 const PUBLIC_PATHS = [
   /^\/entrar\/?$/,
   /^\/api\/auth\//,
+  /^\/api\/health\/?$/,
   /^\/_next\//,
   /^\/(icon|apple-icon|opengraph-image)[^/]*$/,
   /^\/favicon\.ico$/,

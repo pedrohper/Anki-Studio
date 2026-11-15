@@ -87,11 +87,12 @@ export function useDeleteTab() {
   });
 }
 
-/** Cliente do AnkiConnect conforme as configurações (direto ou via proxy local). */
+/** Cliente do AnkiConnect conforme as configurações (direto, proxy local ou automático). */
 export function useAnkiClient() {
   const settings = useSettings();
   const { data: config } = useAppConfig();
-  const mode = settings.ankiMode === "auto" ? (config?.ankiProxyEnabled ? "proxy" : "direct") : settings.ankiMode;
+  const mode: "direct" | "proxy" | "auto" =
+    settings.ankiMode === "auto" ? (config?.ankiProxyEnabled ? "auto" : "direct") : settings.ankiMode;
   const client = useMemo(
     () => createAnkiClient({ mode, url: settings.ankiUrl, key: settings.ankiKey || undefined }),
     [mode, settings.ankiUrl, settings.ankiKey],

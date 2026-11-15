@@ -73,7 +73,7 @@
   "author": "Pedro Henrique Pereira",
   "repository": {
     "type": "git",
-    "url": "https://github.com/pedrohper/Automacao-Anki"
+    "url": "https://github.com/pedrohper/Anki-Studio"
   },
   "engines": {
     "node": ">=22"

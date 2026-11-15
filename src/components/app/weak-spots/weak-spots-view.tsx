@@ -23,7 +23,7 @@ import type { WeakSpotsResponse, WeakTheme } from "@/lib/schemas/api";
 import type { Tab } from "@/lib/schemas/tab";
 import { groupDecks } from "@/lib/shared/decks";
 import { tabForDeck } from "@/lib/tab-match";
-import type { GenerationDraft } from "./material-input";
+import type { GenerationDraft } from "../cards/material-input";
 
 export interface WeakSpotsCache {
   scope: string;

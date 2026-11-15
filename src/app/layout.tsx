@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { PwaRegister } from "@/components/app/pwa-register";
+import { PwaRegister } from "@/components/app/common/pwa-register";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -12,7 +12,7 @@ const description =
 
 export const metadata: Metadata = {
   // Endereço público, usado nas prévias de link (LinkedIn, WhatsApp). Na Vercel, o Next usa o domínio do deploy.
-  metadataBase: process.env.NEXT_PUBLIC_SITE_URL ? new URL(process.env.NEXT_PUBLIC_SITE_URL) : undefined,
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
   title: "Anki Studio · flashcards com IA do seu jeito",
   description,
   openGraph: {

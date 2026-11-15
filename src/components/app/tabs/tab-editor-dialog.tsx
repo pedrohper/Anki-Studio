@@ -35,8 +35,8 @@ import {
 } from "@/lib/schemas/tab";
 import { createId, nowIso } from "@/lib/shared/id";
 import { tabVoice } from "@/lib/tts/voices";
-import { TabModelsFields } from "./llm/tab-models-fields";
-import { VoicePicker } from "./voice-picker";
+import { VoicePicker } from "../cards/voice-picker";
+import { TabModelsFields } from "../llm/tab-models-fields";
 
 type Step = "settings" | "prompt";
 

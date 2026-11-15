@@ -102,3 +102,23 @@ test("sem Anki: aviso na Início abre o passo a passo do AnkiConnect", async ({ 
   await expect(dialog.getByText("2055492159").first()).toBeVisible();
   await expect(dialog.getByTestId("anki-live-check")).toContainText("Esperando o Anki");
 });
+
+test("healthcheck e página 404 customizada respondem corretamente", async ({ page, request }) => {
+  const health = await request.get("/api/health");
+  expect(health.status()).toBe(200);
+  const body = (await health.json()) as { status: string; version: string };
+  expect(body.status).toBe("ok");
+  expect(body.version).toBeTruthy();
+
+  await page.goto("/rota-que-nao-existe");
+  await expect(page.getByRole("heading", { name: "Página não encontrada" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Voltar para o Anki Studio/ })).toBeVisible();
+});
+
+test("configurações: aba Anki exibe seletor de modo de conexão", async ({ page }) => {
+  await mockBackend(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Configurações" }).click();
+  await page.getByRole("tab", { name: "Anki" }).click();
+  await expect(page.getByLabel("Modo de conexão")).toBeVisible();
+});

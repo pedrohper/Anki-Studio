@@ -6,8 +6,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAppConfig } from "@/hooks/use-studio";
 import { api } from "@/lib/client/api";
-import { CopyButton } from "./copy-button";
-import { QrImage } from "./qr-image";
+import { CopyButton } from "../common/copy-button";
+import { QrImage } from "../common/qr-image";
 import { RemoteAccess } from "./remote-access";
 
 /**

@@ -12,7 +12,7 @@ import { readStudyFile } from "@/lib/client/files";
 import { takeSharedItem } from "@/lib/client/share";
 import type { Tab } from "@/lib/schemas/tab";
 import { cn } from "@/lib/utils";
-import type { GenerationDraft } from "../material-input";
+import type { GenerationDraft } from "../cards/material-input";
 
 const YOUTUBE = /youtu\.?be/i;
 const ONLY_URL = /^https?:\/\/\S+$/i;

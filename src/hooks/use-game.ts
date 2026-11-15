@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { useWeakSpotsCache } from "@/components/app/weak-spots-view";
+import { useWeakSpotsCache } from "@/components/app/weak-spots/weak-spots-view";
 import * as db from "@/lib/client/db";
 import { computeStats, evaluateAchievements } from "@/lib/shared/achievements";
 import { sumDue } from "@/lib/shared/stats";

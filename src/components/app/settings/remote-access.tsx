@@ -10,8 +10,8 @@ import { Label } from "@/components/ui/label";
 import { api } from "@/lib/client/api";
 import type { AccessStatus, TunnelProvider } from "@/lib/schemas/api";
 import { cn } from "@/lib/utils";
-import { CopyButton } from "./copy-button";
-import { QrImage } from "./qr-image";
+import { CopyButton } from "../common/copy-button";
+import { QrImage } from "../common/qr-image";
 
 const PIN_OK = /^\d{4,12}$/;
 

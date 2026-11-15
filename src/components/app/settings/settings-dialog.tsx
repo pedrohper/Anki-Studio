@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -17,10 +18,10 @@ import * as db from "@/lib/client/db";
 import { downloadJson } from "@/lib/client/files";
 import { setProviderKey, updateSettings, useSettings } from "@/lib/client/settings";
 import { PROVIDER_LIST } from "@/lib/llm/providers";
-import { AnkiSetupGuide } from "./anki-setup-guide";
-import { KeyField } from "./llm/key-field";
-import { ModelPicker } from "./llm/model-picker";
-import { CostMeter, ProviderFacts } from "./llm/provider-facts";
+import { AnkiSetupGuide } from "../anki/anki-setup-guide";
+import { KeyField } from "../llm/key-field";
+import { ModelPicker } from "../llm/model-picker";
+import { CostMeter, ProviderFacts } from "../llm/provider-facts";
 import { PhoneAccess } from "./phone-access";
 import { ReminderSettings } from "./reminder-settings";
 import { TtsKeys } from "./tts-keys";
@@ -251,13 +252,40 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                   {anki?.connected ? `Conectado · ${anki.decks.length} baralhos` : (anki?.error ?? "Desconectado")}
                 </span>
                 <span className="text-muted-foreground">
-                  · modo {mode === "proxy" ? "local (via servidor)" : "direto do navegador"}
+                  · modo{" "}
+                  {mode === "proxy"
+                    ? "local (via servidor)"
+                    : mode === "auto"
+                      ? "automático (servidor ou navegador)"
+                      : "direto do navegador"}
                 </span>
                 <Button size="sm" variant="outline" onClick={() => refetchAnki()} disabled={isFetching}>
                   {isFetching ? <Loader2Icon className="animate-spin" /> : null} Testar
                 </Button>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid gap-1.5">
+                  <Label htmlFor={`${id}-anki-mode`}>Modo de conexão</Label>
+                  <Select
+                    value={settings.ankiMode}
+                    onValueChange={(value) => {
+                      if (value === "auto" || value === "direct" || value === "proxy") {
+                        updateSettings({ ankiMode: value });
+                      }
+                    }}
+                  >
+                    <SelectTrigger id={`${id}-anki-mode`} className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="auto">Automático</SelectItem>
+                      <SelectItem value="direct">Direto do navegador</SelectItem>
+                      <SelectItem value="proxy" disabled={!config?.ankiProxyEnabled}>
+                        Via servidor local
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
                 <div className="grid gap-1.5">
                   <Label htmlFor={`${id}-anki-url`}>Endereço do AnkiConnect</Label>
                   <Input

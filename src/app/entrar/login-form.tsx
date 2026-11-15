@@ -2,7 +2,7 @@
 
 import { Loader2Icon, LockIcon } from "lucide-react";
 import { useId, useState } from "react";
-import { Logo } from "@/components/app/logo";
+import { Logo } from "@/components/app/common/logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
