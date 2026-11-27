@@ -1,6 +1,6 @@
 import type { CardReview, ReviewResponse } from "@/lib/schemas/api";
 import type { Card, StudyPlan } from "@/lib/schemas/card";
-import type { FeedbackEvent } from "@/lib/schemas/storage";
+import type { FeedbackEvent, HistoryEntry } from "@/lib/schemas/storage";
 import { createId, nowIso } from "@/lib/shared/id";
 
 /** Estado da revisão de um plano gerado, antes de ir para o Anki. */
@@ -25,6 +25,12 @@ export interface ReviewerState {
   error?: string;
 }
 
+export interface DeliveryRecord {
+  history: HistoryEntry[];
+  feedback: FeedbackEvent[];
+  words: string[];
+}
+
 export interface ReviewState {
   plan: StudyPlan;
   items: ReviewItem[];
@@ -34,7 +40,8 @@ export interface ReviewState {
   words: string[];
   /** Material original, usado pelo revisor para conferir fatos. */
   material: string;
-  feedbackRecorded: boolean;
+  feedbackQueued: boolean;
+  pendingDeliveries: DeliveryRecord[];
   reviewer?: ReviewerState;
 }
 
@@ -56,7 +63,8 @@ export function createReview(
     mode: options.mode,
     words: options.words,
     material: options.material ?? "",
-    feedbackRecorded: false,
+    feedbackQueued: false,
+    pendingDeliveries: [],
   };
 }
 

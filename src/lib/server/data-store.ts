@@ -1,6 +1,8 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { contextEntrySchema, feedbackEventSchema, historyEntrySchema } from "@/lib/schemas/storage";
+import { tabSchema } from "@/lib/schemas/tab";
 import { dataDir } from "./access-store";
 
 /**
@@ -15,6 +17,12 @@ export const storeNameSchema = z.enum(STORES);
 export type StoreName = z.infer<typeof storeNameSchema>;
 
 type Records = Record<string, unknown>;
+const recordSchemas = {
+  tabs: tabSchema,
+  contexts: contextEntrySchema,
+  history: historyEntrySchema,
+  feedback: feedbackEventSchema,
+};
 
 export function sharedDataEnabled(): boolean {
   return !process.env.VERCEL && process.env.SHARED_DATA !== "false";
@@ -38,18 +46,23 @@ function load(store: StoreName): Records {
   const current = cache();
   if (!current.data[store]) {
     try {
-      current.data[store] = JSON.parse(readFileSync(storePath(store), "utf8")) as Records;
-    } catch {
-      current.data[store] = {};
+      const saved: unknown = JSON.parse(readFileSync(storePath(store), "utf8"));
+      if (!saved || typeof saved !== "object" || Array.isArray(saved)) {
+        throw new Error(`O arquivo da coleção ${store} deve conter um objeto.`);
+      }
+      current.data[store] = Object.assign(Object.create(null), saved);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      current.data[store] = Object.create(null);
     }
   }
   return current.data[store] as Records;
 }
 
-function persist(store: StoreName) {
+function persist(store: StoreName, records: Records) {
   mkdirSync(storeDir(), { recursive: true });
   const temp = `${storePath(store)}.tmp`;
-  writeFileSync(temp, JSON.stringify(load(store)));
+  writeFileSync(temp, JSON.stringify(records));
   renameSync(temp, storePath(store));
 }
 
@@ -58,30 +71,35 @@ async function mutate<T>(store: StoreName, change: (records: Records) => T): Pro
   const current = cache();
   let result!: T;
   const run = current.queue.then(() => {
-    result = change(load(store));
-    persist(store);
+    const records: Records = Object.assign(Object.create(null), load(store));
+    result = change(records);
+    persist(store, records);
+    current.data[store] = records;
   });
   current.queue = run.catch(() => undefined);
   await run;
   return result;
 }
 
-const keyOf = (value: unknown): string => {
-  const id = (value as { id?: unknown } | null)?.id;
-  if (typeof id !== "string" || !id) throw new Error("Registro sem id.");
-  return id;
-};
-
-export const storeOpSchema = z.discriminatedUnion("op", [
-  z.object({ op: z.literal("getAll"), store: storeNameSchema }),
-  z.object({ op: z.literal("get"), store: storeNameSchema, key: z.string() }),
-  z.object({ op: z.literal("put"), store: storeNameSchema, value: z.unknown(), key: z.string().optional() }),
-  z.object({ op: z.literal("putMany"), store: storeNameSchema, values: z.array(z.unknown()).max(20_000) }),
-  /** Só grava o que ainda não existe (usado ao juntar os dados de um aparelho). */
-  z.object({ op: z.literal("mergeMany"), store: storeNameSchema, values: z.array(z.unknown()).max(20_000) }),
-  z.object({ op: z.literal("delete"), store: storeNameSchema, key: z.string() }),
-  z.object({ op: z.literal("deleteWhere"), store: storeNameSchema, field: z.string(), equals: z.string() }),
-]);
+const recordStoreSchema = storeNameSchema.exclude(["kv"]);
+const kvKeySchema = z.string().min(1, "Informe a chave do registro.");
+export const storeOpSchema = z
+  .discriminatedUnion("op", [
+    z.object({ op: z.literal("getAll"), store: storeNameSchema }),
+    z.object({ op: z.literal("get"), store: storeNameSchema, key: z.string() }),
+    z.object({ op: z.literal("put"), store: storeNameSchema, value: z.unknown(), key: z.string().optional() }),
+    z.object({ op: z.literal("putMany"), store: recordStoreSchema, values: z.array(z.unknown()).max(20_000) }),
+    /** Só grava o que ainda não existe (usado ao juntar os dados de um aparelho). */
+    z.object({ op: z.literal("mergeMany"), store: recordStoreSchema, values: z.array(z.unknown()).max(20_000) }),
+    z.object({ op: z.literal("delete"), store: storeNameSchema, key: z.string() }),
+    z.object({ op: z.literal("deleteWhere"), store: storeNameSchema, field: z.string(), equals: z.string() }),
+  ])
+  .superRefine((op, ctx) => {
+    if (op.op !== "put" || op.store !== "kv") return;
+    if (!op.key) ctx.addIssue({ code: "custom", path: ["key"], message: "Informe a chave do registro." });
+    if (op.value === undefined)
+      ctx.addIssue({ code: "custom", path: ["value"], message: "Informe o valor do registro." });
+  });
 export type StoreOp = z.infer<typeof storeOpSchema>;
 
 export async function runStoreOp(op: StoreOp): Promise<unknown> {
@@ -90,28 +108,27 @@ export async function runStoreOp(op: StoreOp): Promise<unknown> {
       return Object.values(load(op.store));
     case "get":
       return load(op.store)[op.key] ?? null;
-    case "put":
+    case "put": {
+      const value = op.store === "kv" ? null : recordSchemas[op.store].parse(op.value);
+      const key = value?.id ?? kvKeySchema.parse(op.key);
       return mutate(op.store, (records) => {
-        records[op.store === "kv" ? (op.key ?? "") : keyOf(op.value)] = op.value;
+        records[key] = value ?? op.value;
         return true;
       });
+    }
     case "putMany":
+    case "mergeMany": {
+      const values = z.array(recordSchemas[op.store]).parse(op.values);
       return mutate(op.store, (records) => {
-        for (const value of op.values) records[keyOf(value)] = value;
-        return op.values.length;
-      });
-    case "mergeMany":
-      return mutate(op.store, (records) => {
-        let added = 0;
-        for (const value of op.values) {
-          const key = keyOf(value);
-          if (!(key in records)) {
-            records[key] = value;
-            added++;
-          }
+        let written = 0;
+        for (const value of values) {
+          if (op.op === "mergeMany" && Object.hasOwn(records, value.id)) continue;
+          records[value.id] = value;
+          written++;
         }
-        return added;
+        return written;
       });
+    }
     case "delete":
       return mutate(op.store, (records) => {
         delete records[op.key];

@@ -1,9 +1,26 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { POST as store } from "@/app/api/store/route";
+import { createDefaultTabs } from "@/lib/default-tabs";
+import type { FeedbackEvent, HistoryEntry } from "@/lib/schemas/storage";
 import { resetDataStoreCache, runStoreOp } from "@/lib/server/data-store";
+
+const tabs = createDefaultTabs();
+const history = (id: string, front = "Pergunta"): HistoryEntry => ({
+  id,
+  tabId: "aba",
+  tabName: "Aba",
+  deckName: "Baralho",
+  subject: "Tema",
+  type: "basic",
+  front,
+  back: "Resposta",
+  destination: "anki",
+  createdAt: "2026-01-01",
+});
+const feedback = (id: string, tabId: string): FeedbackEvent => ({ id, tabId, kind: "kept", createdAt: "2026-01-01" });
 
 describe("dados guardados no PC", () => {
   let dir: string;
@@ -22,52 +39,62 @@ describe("dados guardados no PC", () => {
     await runStoreOp({
       op: "putMany",
       store: "tabs",
-      values: [
-        { id: "a", name: "A" },
-        { id: "b", name: "B" },
-      ],
+      values: tabs.map((tab, index) => ({ ...tab, id: String(index) })),
     });
     await runStoreOp({ op: "put", store: "kv", key: "userName", value: "Pedro" });
-    await runStoreOp({ op: "delete", store: "tabs", key: "b" });
+    await runStoreOp({ op: "delete", store: "tabs", key: "1" });
     resetDataStoreCache(); // como se o servidor tivesse reiniciado
-    expect(await runStoreOp({ op: "getAll", store: "tabs" })).toEqual([{ id: "a", name: "A" }]);
+    expect(await runStoreOp({ op: "getAll", store: "tabs" })).toEqual([{ ...tabs[0], id: "0" }]);
     expect(await runStoreOp({ op: "get", store: "kv", key: "userName" })).toBe("Pedro");
-    expect(JSON.parse(readFileSync(path.join(dir, "estudio", "tabs.json"), "utf8"))).toHaveProperty("a");
+    expect(JSON.parse(readFileSync(path.join(dir, "estudio", "tabs.json"), "utf8"))).toHaveProperty("0");
   });
 
   it("juntar os dados de um aparelho não sobrescreve o que o PC já tem", async () => {
-    await runStoreOp({ op: "put", store: "history", value: { id: "1", front: "do PC" } });
+    await runStoreOp({ op: "put", store: "history", value: history("1", "do PC") });
     const added = await runStoreOp({
       op: "mergeMany",
       store: "history",
-      values: [
-        { id: "1", front: "do celular" },
-        { id: "2", front: "só no celular" },
-      ],
+      values: [history("1", "do celular"), history("2", "só no celular")],
     });
     expect(added).toBe(1);
-    expect(await runStoreOp({ op: "get", store: "history", key: "1" })).toEqual({ id: "1", front: "do PC" });
+    expect(await runStoreOp({ op: "get", store: "history", key: "1" })).toEqual(history("1", "do PC"));
   });
 
   it("apaga os sinais de revisão de uma aba", async () => {
     await runStoreOp({
       op: "putMany",
       store: "feedback",
-      values: [
-        { id: "f1", tabId: "x" },
-        { id: "f2", tabId: "y" },
-      ],
+      values: [feedback("f1", "x"), feedback("f2", "y")],
     });
     expect(await runStoreOp({ op: "deleteWhere", store: "feedback", field: "tabId", equals: "x" })).toBe(1);
-    expect(await runStoreOp({ op: "getAll", store: "feedback" })).toEqual([{ id: "f2", tabId: "y" }]);
+    expect(await runStoreOp({ op: "getAll", store: "feedback" })).toEqual([feedback("f2", "y")]);
   });
 
   it("gravações ao mesmo tempo não se perdem", async () => {
     await Promise.all(
-      Array.from({ length: 30 }, (_, i) => runStoreOp({ op: "put", store: "history", value: { id: String(i) } })),
+      Array.from({ length: 30 }, (_, i) => runStoreOp({ op: "put", store: "history", value: history(String(i)) })),
     );
     resetDataStoreCache();
     expect((await runStoreOp({ op: "getAll", store: "history" })) as unknown[]).toHaveLength(30);
+  });
+
+  it("não expõe um lote inválido nem uma gravação que falhou no disco", async () => {
+    const badBatch = new Request("http://localhost/api/store", {
+      method: "POST",
+      body: JSON.stringify({ op: "putMany", store: "history", values: [history("1"), { id: "incompleto" }] }),
+    });
+    expect((await store(badBatch)).status).toBe(400);
+    expect(await runStoreOp({ op: "getAll", store: "history" })).toEqual([]);
+
+    await runStoreOp({ op: "put", store: "history", value: history("1") });
+    const temp = path.join(dir, "estudio", "history.json.tmp");
+    mkdirSync(temp);
+    await expect(runStoreOp({ op: "put", store: "history", value: history("2") })).rejects.toThrow();
+    expect(await runStoreOp({ op: "getAll", store: "history" })).toEqual([history("1")]);
+    rmSync(temp, { recursive: true });
+    await runStoreOp({ op: "put", store: "history", value: history("2") });
+    resetDataStoreCache();
+    expect(await runStoreOp({ op: "getAll", store: "history" })).toEqual([history("1"), history("2")]);
   });
 
   it("a rota recusa loja desconhecida e fica desligada na Vercel", async () => {

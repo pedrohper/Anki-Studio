@@ -1,12 +1,42 @@
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { exportBackup, exportTab, importBackup, tabFromExport } from "@/lib/client/backup";
 import * as db from "@/lib/client/db";
+import { createDefaultTabs } from "@/lib/default-tabs";
 
 beforeEach(() => {
   globalThis.indexedDB = new IDBFactory();
   db.resetDbConnection();
+});
+afterEach(() => vi.unstubAllGlobals());
+
+it("tenta novamente após falhas na configuração e na migração, sem gravar localmente", async () => {
+  const tabs = createDefaultTabs();
+  const localDb = await db.getDb();
+  await localDb.put("tabs", tabs[0]!);
+  db.resetDbConnection(false);
+  vi.stubGlobal("window", {});
+  let configs = 0;
+  let merges = 0;
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (url === "/api/config") {
+      if (++configs === 1) return new Response(null, { status: 503 });
+      return Response.json({ sharedData: true, serverKeyAvailable: false, ankiProxyEnabled: false, model: "" });
+    }
+    const op = JSON.parse(String(init.body));
+    if (op.op === "mergeMany" && ++merges === 1) return new Response(null, { status: 503 });
+    if (op.op === "getAll") return Response.json({ result: tabs });
+    return Response.json({ result: null });
+  });
+
+  await expect(db.saveTab(tabs[1]!)).rejects.toThrow("503");
+  await expect(db.listTabs()).rejects.toThrow("503");
+  expect(await localDb.getAll("tabs")).toEqual([tabs[0]]);
+  expect(await localDb.get("kv", "migratedToPc")).toBeUndefined();
+  expect(await db.listTabs()).toEqual(tabs);
+  expect(await localDb.get("kv", "migratedToPc")).toBe(true);
+  expect(merges).toBe(2);
 });
 
 describe("armazenamento no navegador", () => {

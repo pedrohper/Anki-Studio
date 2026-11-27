@@ -16,7 +16,7 @@ import { readStudyFile } from "@/lib/client/files";
 import { updateSettings, useSettings } from "@/lib/client/settings";
 import { MAX_MATERIAL_CHARS, MAX_WORDS_PER_REQUEST } from "@/lib/schemas/api";
 import { SOURCE_LABELS, type SourceKind, type Tab } from "@/lib/schemas/tab";
-import { parseWordList } from "@/lib/shared/text";
+import { generationMaterialError, parseWordList } from "@/lib/shared/text";
 
 export interface GenerationDraft {
   mode: "material" | "wordlist";
@@ -99,10 +99,14 @@ export function MaterialInput({
       toast.warning(draft);
       return;
     }
-    if (draft.material.length > MAX_MATERIAL_CHARS) {
-      toast.warning(
-        `Material muito grande (${formatChars(draft.material.length)}). Divida em partes de até ${formatChars(MAX_MATERIAL_CHARS)}.`,
-      );
+    const error =
+      draft.mode === "material"
+        ? generationMaterialError(draft.material)
+        : draft.material.length > MAX_MATERIAL_CHARS
+          ? "As observações da lista de palavras são longas demais."
+          : undefined;
+    if (error) {
+      toast.warning(error);
       return;
     }
     onGenerate(draft);

@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { generatePlan, MAX_PARTS, mapWithConcurrency, normalizeCard, PART_MAX_CHARS } from "@/lib/server/generate";
+import { generateRequestSchema } from "@/lib/schemas/api";
+import { generatePlan, mapWithConcurrency, normalizeCard } from "@/lib/server/generate";
 import type { CompleteJson } from "@/lib/server/llm";
 import { buildGenerationSystemPrompt, buildGenerationUserPrompt } from "@/lib/server/prompts/generation";
+import { MAX_PARTS, PART_MAX_CHARS } from "@/lib/shared/text";
 import { makeInput, makeTab } from "../support/factories";
 
 const LLM = {
@@ -67,6 +69,13 @@ describe("normalizeCard", () => {
 });
 
 describe("generatePlan", () => {
+  it("valida o limite de partes, inclusive quando os parágrafos ocupam mais partes que o tamanho bruto sugere", () => {
+    const maxLength = PART_MAX_CHARS * MAX_PARTS;
+    expect(generateRequestSchema.safeParse(makeInput({ material: "a".repeat(maxLength) })).success).toBe(true);
+    expect(generateRequestSchema.safeParse(makeInput({ material: "a".repeat(maxLength + 1) })).success).toBe(false);
+    const fragmented = Array.from({ length: MAX_PARTS + 1 }, () => "a".repeat(PART_MAX_CHARS / 2)).join("\n\n");
+    expect(generateRequestSchema.safeParse(makeInput({ material: fragmented })).success).toBe(false);
+  });
   it("monta o plano, valida o baralho e remove perguntas repetidas", async () => {
     const { complete } = fakeComplete([
       plan([

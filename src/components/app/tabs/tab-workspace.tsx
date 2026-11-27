@@ -2,7 +2,7 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { CopyIcon, FileDownIcon, MoreHorizontalIcon, PencilIcon, ScrollTextIcon, Trash2Icon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,7 @@ import { CARD_TYPE_LABELS, FEATURE_LABELS, type Tab, type TabFeatures } from "@/
 import { findRelevantContext, fingerprint } from "@/lib/shared/context-search";
 import { belongsTo } from "@/lib/shared/decks";
 import { createId, nowIso } from "@/lib/shared/id";
+import { generationMaterialError } from "@/lib/shared/text";
 import { duplicateTab } from "@/lib/tab-utils";
 import { type GenerationDraft, MaterialInput } from "../cards/material-input";
 import { PlanReview } from "../cards/plan-review";
@@ -51,6 +52,11 @@ function sample<T>(items: T[], size: number): T[] {
   return copy.slice(0, size);
 }
 
+export interface AutoDraft {
+  draft: GenerationDraft;
+  status: "queued" | "running" | "failed";
+}
+
 export function TabWorkspace({
   tab,
   review,
@@ -58,7 +64,7 @@ export function TabWorkspace({
   onTabDeleted,
   onTabCreated,
   autoDraft,
-  onAutoDraftConsumed,
+  onAutoDraftStatus,
 }: {
   tab: Tab;
   review: ReviewState | undefined;
@@ -66,8 +72,8 @@ export function TabWorkspace({
   onTabDeleted: () => void;
   onTabCreated: (tab: Tab) => void;
   /** Material enviado de outra tela (Início ou Pontos fracos) para gerar assim que a aba abrir. */
-  autoDraft?: GenerationDraft;
-  onAutoDraftConsumed?: () => void;
+  autoDraft?: AutoDraft;
+  onAutoDraftStatus: (draft: GenerationDraft, status: AutoDraft["status"] | "done") => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [promptOpen, setPromptOpen] = useState(false);
@@ -78,6 +84,7 @@ export function TabWorkspace({
   const { generator, reviewer } = useEffectiveModels(tab);
   const { client: ankiClient } = useAnkiClient();
   const hasAccess = useProviderAccess();
+  const startedDraft = useRef<GenerationDraft | undefined>(undefined);
 
   /** Segundo modelo confere os cards ainda não enviados e sugere correções. */
   const runReview = useMutation({
@@ -91,14 +98,19 @@ export function TabWorkspace({
         .map(({ card }) => ({ id: card.id, type: card.type, front: card.front, back: card.back }));
       return api.review({ tab, mode: current.mode, material: current.material, cards, llm: reviewer });
     },
-    onMutate: () =>
+    onMutate: (submitted) =>
       onReviewChange((current) =>
-        current && reviewer ? { ...current, reviewer: { status: "running", label: describeModel(reviewer) } } : current,
+        current?.plan === submitted.plan && reviewer
+          ? { ...current, reviewer: { status: "running", label: describeModel(reviewer) } }
+          : current,
       ),
-    onSuccess: (response) => onReviewChange((current) => (current ? applyReviewResponse(current, response) : current)),
-    onError: (error) =>
+    onSuccess: (response, submitted) =>
       onReviewChange((current) =>
-        current
+        current?.plan === submitted.plan ? applyReviewResponse(current, response) : current,
+      ),
+    onError: (error, submitted) =>
+      onReviewChange((current) =>
+        current?.plan === submitted.plan
           ? {
               ...current,
               reviewer: { status: "error", label: reviewer ? describeModel(reviewer) : "", error: error.message },
@@ -108,7 +120,11 @@ export function TabWorkspace({
   });
 
   const generate = useMutation({
-    mutationFn: async (draft: GenerationDraft) => {
+    mutationFn: async ({ draft }: { draft: GenerationDraft; automatic?: boolean }) => {
+      if (draft.mode === "material") {
+        const error = generationMaterialError(draft.material);
+        if (error) throw new Error(error);
+      }
       const materialFingerprint = draft.material ? await fingerprint(draft.material) : "";
       const referenceContext =
         draft.mode === "material"
@@ -130,20 +146,12 @@ export function TabWorkspace({
         existingCards,
         purpose: draft.purpose ?? "study",
       });
-      if (draft.mode === "material" && getSettings().saveContext && draft.material.length >= 80) {
-        await db.addContext({
-          id: createId(),
-          tabId: tab.id,
-          title: draft.sourceLabel,
-          content: draft.material,
-          fingerprint: materialFingerprint,
-          createdAt: nowIso(),
-        });
-        void refetchContexts();
-      }
-      return { plan, draft };
+      return { plan, materialFingerprint };
     },
-    onSuccess: ({ plan, draft }) => {
+    onMutate: ({ draft, automatic }) => {
+      if (automatic) onAutoDraftStatus(draft, "running");
+    },
+    onSuccess: ({ plan, materialFingerprint }, { draft, automatic }) => {
       const fallbackDeck = anki?.decks.includes(tab.deckName) || !anki?.connected ? tab.deckName : "";
       const created = createReview(plan, {
         sourceLabel: draft.sourceLabel,
@@ -152,23 +160,42 @@ export function TabWorkspace({
         fallbackDeck,
         material: draft.material,
       });
-      onReviewChange(() => created);
+      onReviewChange((previous) => ({ ...created, pendingDeliveries: previous?.pendingDeliveries ?? [] }));
+      if (automatic) onAutoDraftStatus(draft, "done");
       if (reviewer && created.items.length > 0) runReview.mutate(created);
       toast.success(`${plan.cards.length} cards prontos para revisar.`);
+      if (draft.mode === "material" && getSettings().saveContext && draft.material.length >= 80) {
+        void db
+          .addContext({
+            id: createId(),
+            tabId: tab.id,
+            title: draft.sourceLabel,
+            content: draft.material,
+            fingerprint: materialFingerprint,
+            createdAt: nowIso(),
+          })
+          .then(() => refetchContexts())
+          .catch(() => toast.warning("Os cards estão prontos. Não consegui salvar o material na biblioteca."));
+      }
       requestAnimationFrame(() =>
         document.getElementById("review")?.scrollIntoView({ behavior: "smooth", block: "start" }),
       );
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error, { draft, automatic }) => {
+      if (automatic) onAutoDraftStatus(draft, "failed");
+      toast.error(error.message);
+    },
   });
 
   // Material que veio da tela Início ou de Pontos fracos: gera assim que a aba abre.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: dispara uma vez por rascunho recebido
+  const { mutate: startGeneration, isPending: generationPending } = generate;
   useEffect(() => {
-    if (!autoDraft || generate.isPending) return;
-    onAutoDraftConsumed?.();
-    generate.mutate(autoDraft);
-  }, [autoDraft]);
+    if (autoDraft?.status !== "queued" || generationPending || startedDraft.current === autoDraft.draft) return;
+    startedDraft.current = autoDraft.draft;
+    startGeneration({ draft: autoDraft.draft, automatic: true });
+  }, [autoDraft, generationPending, startGeneration]);
+
+  const isGenerating = generationPending || autoDraft?.status === "running";
 
   const subdecks = (anki?.decks ?? []).filter((deck) => deck !== tab.deckName && belongsTo(deck, tab.deckName));
   const activeFeatures = (Object.keys(tab.features) as Array<keyof TabFeatures>).filter((key) => tab.features[key]);
@@ -244,11 +271,26 @@ export function TabWorkspace({
 
       <RefineBanner tab={tab} />
 
+      {autoDraft?.status === "failed" && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
+          <p className="flex-1">
+            Não consegui gerar os cards de “{autoDraft.draft.sourceLabel || "material enviado"}”.
+          </p>
+          <Button
+            variant="outline"
+            disabled={isGenerating}
+            onClick={() => startGeneration({ draft: autoDraft.draft, automatic: true })}
+          >
+            Tentar gerar novamente
+          </Button>
+        </div>
+      )}
+
       <MaterialInput
         key={tab.id}
         tab={tab}
-        isGenerating={generate.isPending}
-        onGenerate={(draft) => generate.mutate(draft)}
+        isGenerating={isGenerating}
+        onGenerate={(draft) => startGeneration({ draft })}
       />
 
       {review && (

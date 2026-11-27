@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { DownloadIcon, InfoIcon, Loader2Icon, SendIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,16 +16,26 @@ import { api } from "@/lib/client/api";
 import * as db from "@/lib/client/db";
 import { downloadBlob, slugify } from "@/lib/client/files";
 import { getSettings } from "@/lib/client/settings";
-import { buildFeedbackEvents, type ReviewItem, type ReviewState } from "@/lib/review";
+import { buildFeedbackEvents, type DeliveryRecord, type ReviewItem, type ReviewState } from "@/lib/review";
+import { cardEditError, withCardSource } from "@/lib/schemas/card";
 import type { HistoryEntry } from "@/lib/schemas/storage";
 import type { Tab } from "@/lib/schemas/tab";
-import { createId, nowIso } from "@/lib/shared/id";
+import { nowIso } from "@/lib/shared/id";
 import { toAnkiTag, toMediaFilename } from "@/lib/shared/text";
 import { tabVoice } from "@/lib/tts/voices";
+import { sanitizeEditedHtml } from "./card-html";
 import { CardItem } from "./card-item";
 import { ReviewerPanel } from "./reviewer-panel";
 
 type Audio = { filename: string; base64: string };
+
+function prepareItem(item: ReviewItem): ReviewItem {
+  if (item.card.front === item.original.front && item.card.back === item.original.back) return item;
+  return {
+    ...item,
+    card: { ...item.card, front: sanitizeEditedHtml(item.card.front), back: sanitizeEditedHtml(item.card.back) },
+  };
+}
 
 export function PlanReview({
   tab,
@@ -47,7 +57,11 @@ export function PlanReview({
   const audioCache = useRef(new Map<string, Audio>());
   const [audioLoadingId, setAudioLoadingId] = useState<string | null>(null);
 
-  const pending = items.filter((item) => item.included && item.status !== "sent" && item.status !== "duplicate");
+  const preparedItems = items.map(prepareItem);
+  const included = preparedItems.filter((item) => item.included);
+  const pending = included.filter((item) => item.status !== "sent" && item.status !== "duplicate");
+  const invalidCards = new Map(preparedItems.map(({ card }) => [card.id, cardEditError(card)]));
+  const deckName = review.deckName.trim();
   const deckOptions = [...new Set([...(anki?.decks ?? []), tab.deckName, plan.suggestedDeckName].filter(Boolean))];
 
   const updateItem = (index: number, next: ReviewItem) =>
@@ -106,53 +120,66 @@ export function PlanReview({
       (tag, index, all) => tag && all.indexOf(tag) === index,
     );
 
-  const withSource = (back: string) =>
-    `${back}${back ? "<br>" : ""}<small style='color:#888'>Fonte: ${review.sourceLabel.replace(/[<>]/g, "")}</small>`;
+  const saveDelivery = useMutation({
+    mutationFn: async ({ record }: { record: DeliveryRecord; retry?: boolean }) => {
+      await db.addHistory(record.history, { keepExisting: true });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.history });
+      await db.addFeedback(record.feedback);
+      if (record.words.length) await db.addKnownWords(record.words);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.feedback(tab.id) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.knownWords });
+    },
+    onSuccess: (_, { record, retry }) => {
+      onChange((current) => ({
+        ...current,
+        pendingDeliveries: current.pendingDeliveries.filter((pendingRecord) => pendingRecord !== record),
+      }));
+      if (retry) toast.success("Histórico salvo.");
+    },
+    onError: () => toast.warning("A entrega foi concluída. Não consegui salvar o registro no histórico."),
+  });
 
-  /** Registra histórico, sinais para a aba aprender e palavras conhecidas. */
-  async function afterDelivery(delivered: ReviewItem[], destination: HistoryEntry["destination"]) {
+  function recordDelivery(delivered: ReviewItem[], destination: HistoryEntry["destination"], submitted: ReviewState) {
+    if (!delivered.length) return;
     const createdAt = nowIso();
-    await db.addHistory(
-      delivered.map((item) => ({
-        id: createId(),
+    const targetDeck = submitted.deckName.trim();
+    const record: DeliveryRecord = {
+      history: delivered.map((item) => ({
+        id: JSON.stringify([item.card.id, destination, targetDeck]),
         tabId: tab.id,
         tabName: tab.name,
-        deckName: review.deckName,
-        subject: plan.subject,
+        deckName: targetDeck,
+        subject: submitted.plan.subject,
         type: item.card.type,
         front: item.card.front,
         back: item.card.back,
         destination,
         createdAt,
       })),
-    );
-    if (!review.feedbackRecorded) {
-      await db.addFeedback(buildFeedbackEvents(tab.id, items));
-      onChange((current) => ({ ...current, feedbackRecorded: true }));
-    }
-    if (tab.features.knownVocabulary && review.mode === "wordlist") await db.addKnownWords(review.words);
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: queryKeys.history }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.feedback(tab.id) }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.knownWords }),
-    ]);
+      feedback: submitted.feedbackQueued ? [] : buildFeedbackEvents(tab.id, submitted.items),
+      words: tab.features.knownVocabulary && submitted.mode === "wordlist" ? submitted.words : [],
+    };
+    onChange((current) => ({
+      ...current,
+      feedbackQueued: current.plan === submitted.plan || current.feedbackQueued,
+      pendingDeliveries: [...current.pendingDeliveries, record],
+    }));
+    saveDelivery.mutate({ record });
   }
 
   const send = useMutation({
-    mutationFn: async () => {
-      const selected = pending;
+    mutationFn: async ({ selected, submitted }: { selected: ReviewItem[]; submitted: ReviewState }) => {
       const audio = await collectAudio(selected);
       const cards: OutgoingCard[] = selected.map((item) => ({
         id: item.card.id,
         type: item.card.type,
         front: item.card.front,
-        back: withSource(item.card.back),
+        back: withCardSource(item.card.back, submitted.sourceLabel),
         audio: audio.get(item.card.id),
       }));
-      const result = await sendCards(client, { deckName: review.deckName, cards, tags: tags() });
-      return { result, selected };
+      return sendCards(client, { deckName: submitted.deckName.trim(), cards, tags: tags() });
     },
-    onSuccess: async ({ result, selected }) => {
+    onSuccess: (result, { selected, submitted }) => {
       const failed = new Map(result.failed.map((failure) => [failure.id, failure.reason]));
       const duplicates = new Set(result.duplicates);
       const added = new Set(result.added);
@@ -165,13 +192,9 @@ export function PlanReview({
           return item;
         }),
       }));
-      await afterDelivery(
-        selected.filter((item) => added.has(item.card.id)),
-        "anki",
-      );
-      queryClient.invalidateQueries({ queryKey: ["anki"] });
+      void queryClient.invalidateQueries({ queryKey: ["anki"] });
 
-      const parts = [`${result.added.length} enviados para ${review.deckName}`];
+      const parts = [`${result.added.length} enviados para ${submitted.deckName.trim()}`];
       if (result.duplicates.length) parts.push(`${result.duplicates.length} já existiam no baralho`);
       if (result.failed.length) parts.push(`${result.failed.length} falharam`);
       (result.failed.length ? toast.warning : toast.success)(parts.join(" · "));
@@ -183,6 +206,11 @@ export function PlanReview({
           error: "Não deu para sincronizar com o AnkiWeb (entre na sua conta no Anki). Os cards estão no PC.",
         });
       }
+      recordDelivery(
+        selected.filter((item) => added.has(item.card.id)),
+        "anki",
+        submitted,
+      );
     },
     onError: (error) => {
       if (error instanceof AnkiError && error.kind === "offline") {
@@ -192,35 +220,37 @@ export function PlanReview({
   });
 
   const exportApkg = useMutation({
-    mutationFn: async () => {
-      const selected = items.filter((item) => item.included);
+    mutationFn: async ({ selected, submitted }: { selected: ReviewItem[]; submitted: ReviewState }) => {
+      const destination = submitted.deckName.trim();
       const audio = await collectAudio(selected);
+      const media = new Map(
+        [...audio.values()].map(({ filename, base64 }) => [filename, { filename, dataBase64: base64 }]),
+      );
       const blob = await api.apkg({
-        deckName: review.deckName,
-        cards: selected.map((item) => {
-          const sound = audio.get(item.card.id);
-          return {
-            type: item.card.type,
-            front: sound ? `${item.card.front} [sound:${sound.filename}]` : item.card.front,
-            back: withSource(item.card.back),
-            tags: tags(),
-          };
-        }),
-        media: [...audio.values()].map((item) => ({ filename: item.filename, dataBase64: item.base64 })),
+        deckName: destination,
+        sourceLabel: submitted.sourceLabel,
+        cards: selected.map(({ card }) => ({
+          type: card.type,
+          front: card.front,
+          back: card.back,
+          audioFilename: audio.get(card.id)?.filename,
+          tags: tags(),
+        })),
+        media: [...media.values()],
       });
-      downloadBlob(blob, `${slugify(review.deckName)}.apkg`);
-      return selected;
+      downloadBlob(blob, `${slugify(destination)}.apkg`);
     },
-    onSuccess: async (selected) => {
-      await afterDelivery(selected, "apkg");
+    onSuccess: (_, { selected, submitted }) => {
       toast.success(`${selected.length} cards exportados. Abra o arquivo para importar no Anki.`);
+      recordDelivery(selected, "apkg", submitted);
     },
     onError: (error) => toast.error(error.message),
   });
 
-  const busy = send.isPending || exportApkg.isPending;
-  const includedCount = items.filter((item) => item.included).length;
-  const allIncluded = items.every((item) => item.included || item.status === "sent");
+  const pendingRecord = review.pendingDeliveries[0];
+  const busy = send.isPending || exportApkg.isPending || saveDelivery.isPending || Boolean(pendingRecord);
+  const invalidDeck = !deckName || deckName.length > 200;
+  const allIncluded = items.every((item) => item.included || item.status === "sent" || item.status === "duplicate");
 
   return (
     <Card data-testid="plan-review">
@@ -251,12 +281,32 @@ export function PlanReview({
             </AlertDescription>
           </Alert>
         )}
+        {pendingRecord && (
+          <Alert>
+            <AlertDescription>
+              {saveDelivery.isPending
+                ? "Salvando histórico…"
+                : "Entrega concluída. O registro no histórico está pendente."}
+            </AlertDescription>
+            <AlertAction>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={saveDelivery.isPending}
+                onClick={() => saveDelivery.mutate({ record: pendingRecord, retry: true })}
+              >
+                Tentar salvar histórico
+              </Button>
+            </AlertAction>
+          </Alert>
+        )}
 
         <div className="grid gap-1.5">
           <Label htmlFor="deck-destination">Baralho de destino</Label>
           <Input
             id="deck-destination"
             list="deck-destination-options"
+            maxLength={200}
             value={review.deckName}
             onChange={(event) => onChange((current) => ({ ...current, deckName: event.target.value }))}
           />
@@ -282,7 +332,7 @@ export function PlanReview({
           <>
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span className="text-muted-foreground">
-                {includedCount} de {items.length} cards selecionados
+                {included.length} de {items.length} cards selecionados
               </span>
               <Button
                 variant="ghost"
@@ -291,7 +341,9 @@ export function PlanReview({
                   onChange((current) => ({
                     ...current,
                     items: current.items.map((item) =>
-                      item.status === "sent" ? item : { ...item, included: !allIncluded },
+                      item.status === "sent" || item.status === "duplicate"
+                        ? item
+                        : { ...item, included: !allIncluded },
                     ),
                   }))
                 }
@@ -308,6 +360,7 @@ export function PlanReview({
                   onChange={(next) => updateItem(index, next)}
                   onPlayAudio={tab.features.audio ? () => playAudio(item) : undefined}
                   audioLoading={audioLoadingId === item.card.id}
+                  validationError={invalidCards.get(item.card.id)}
                 />
               ))}
             </ol>
@@ -318,15 +371,23 @@ export function PlanReview({
           <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t bg-card/95 px-4 pt-4 pb-1 backdrop-blur">
             <Button
               variant="outline"
-              disabled={busy || includedCount === 0 || !review.deckName.trim()}
-              onClick={() => exportApkg.mutate()}
+              disabled={
+                busy || included.length === 0 || invalidDeck || included.some(({ card }) => invalidCards.get(card.id))
+              }
+              onClick={() => exportApkg.mutate({ selected: included, submitted: review })}
             >
               {exportApkg.isPending ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />} Baixar .apkg
             </Button>
             <Button
-              disabled={busy || pending.length === 0 || !review.deckName.trim() || !anki?.connected}
+              disabled={
+                busy ||
+                pending.length === 0 ||
+                invalidDeck ||
+                pending.some(({ card }) => invalidCards.get(card.id)) ||
+                !anki?.connected
+              }
               title={anki?.connected ? undefined : "Conecte o Anki para enviar direto"}
-              onClick={() => send.mutate()}
+              onClick={() => send.mutate({ selected: pending, submitted: review })}
               data-testid="send-to-anki"
             >
               {send.isPending ? <Loader2Icon className="animate-spin" /> : <SendIcon />}

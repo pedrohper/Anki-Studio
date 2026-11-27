@@ -37,7 +37,7 @@ import { Onboarding, type OnboardingResult } from "./onboarding/onboarding";
 import { SettingsDialog } from "./settings/settings-dialog";
 import { HistorySheet } from "./tabs/history-sheet";
 import { TabEditorDialog } from "./tabs/tab-editor-dialog";
-import { TabWorkspace } from "./tabs/tab-workspace";
+import { type AutoDraft, TabWorkspace } from "./tabs/tab-workspace";
 import { WeakSpotsView } from "./weak-spots/weak-spots-view";
 
 const ACTIVE_TAB_KEY = "anki-studio:active-tab";
@@ -55,7 +55,7 @@ function readActiveTab(): string | null {
 }
 
 export function Studio() {
-  const { data: tabs, isPending } = useTabs();
+  const { data: tabs, isPending, isError: tabsFailed, refetch: refetchTabs } = useTabs();
   const saveTab = useSaveTab();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [reviews, setReviews] = useState<Record<string, ReviewState | undefined>>({});
@@ -66,7 +66,7 @@ export function Studio() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [importingDecks, setImportingDecks] = useState(false);
   /** Material mandado da tela Início/Pontos fracos para gerar numa aba. */
-  const [autoDrafts, setAutoDrafts] = useState<Record<string, GenerationDraft | undefined>>({});
+  const [autoDrafts, setAutoDrafts] = useState<Record<string, AutoDraft | undefined>>({});
   const importInput = useRef<HTMLInputElement>(null);
   const isClient = useIsClient();
   const { onboardingDone } = useSettings();
@@ -96,7 +96,7 @@ export function Studio() {
 
   /** Abre a aba e já gera os cards com o material recebido. */
   const sendToTab = (tabId: string, draft: GenerationDraft) => {
-    setAutoDrafts((current) => ({ ...current, [tabId]: draft }));
+    setAutoDrafts((current) => ({ ...current, [tabId]: { draft, status: "queued" } }));
     selectTab(tabId);
   };
 
@@ -255,7 +255,17 @@ export function Studio() {
             </Alert>
           )}
 
-          {activeId === HOME ? (
+          {tabsFailed && !tabs ? (
+            <Alert variant="destructive">
+              <AlertTitle>Não consegui carregar suas abas</AlertTitle>
+              <AlertDescription>Tente acessar o armazenamento novamente.</AlertDescription>
+              <AlertAction>
+                <Button variant="outline" size="sm" onClick={() => void refetchTabs()}>
+                  Tentar novamente
+                </Button>
+              </AlertAction>
+            </Alert>
+          ) : activeId === HOME ? (
             <HomeView
               onOpenTab={selectTab}
               onRouted={sendToTab}
@@ -280,7 +290,13 @@ export function Studio() {
               onTabDeleted={() => selectTab(HOME)}
               onTabCreated={(tab: Tab) => selectTab(tab.id)}
               autoDraft={autoDrafts[activeTab.id]}
-              onAutoDraftConsumed={() => setAutoDrafts((current) => ({ ...current, [activeTab.id]: undefined }))}
+              onAutoDraftStatus={(draft, status) =>
+                setAutoDrafts((current) =>
+                  current[activeTab.id]?.draft === draft
+                    ? { ...current, [activeTab.id]: status === "done" ? undefined : { draft, status } }
+                    : current,
+                )
+              }
             />
           ) : (
             !isPending && (

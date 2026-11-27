@@ -109,3 +109,102 @@ test("painel de custos soma o que a IA gastou", async ({ page }) => {
   await expect(panel).toContainText("DeepSeek");
   await expect(panel).toContainText(/US\$\s?0,0072/);
 });
+
+test("preserva a captura com falha e conta os tokens ao tentar de novo", async ({ page }) => {
+  const { generateBodies } = await mockBackend(page);
+  await page.route(
+    "**/api/generate",
+    (route) =>
+      route.fulfill({
+        status: 502,
+        json: { error: { message: "Resposta inválida da IA.", code: "bad_llm_output" } },
+        headers: {
+          "x-llm-usage": JSON.stringify([{ provider: "deepseek", model: "deepseek-flash", input: 1_000, output: 0 }]),
+        },
+      }),
+    { times: 1 },
+  );
+  await page.goto("/");
+  const material = "Throughput e deadlock são conceitos de sistemas que estudei hoje.";
+  await page.getByLabel("O que você aprendeu").fill(material);
+  await page.getByTestId("quick-capture-send").click();
+  const retry = page.getByRole("button", { name: "Tentar gerar novamente" });
+  await expect(retry).toBeVisible();
+  await openTab(page, "Estudo geral");
+  await openTab(page, "Inglês i+1");
+  await retry.click();
+  await expect(page.getByTestId("plan-review")).toBeVisible();
+  expect(generateBodies.map((body) => body.material)).toEqual([material]);
+
+  await page.getByRole("button", { name: "Configurações" }).click();
+  await page.getByRole("tab", { name: "IA" }).click();
+  await expect(page.getByTestId("usage-panel")).toContainText(/US\$\s?0,0075/);
+});
+
+test("valida a edição, baixa o pacote com o Anki fechado e registra o lote uma vez", async ({ page }) => {
+  await mockBackend(page, { anki: false });
+  await page.goto("/");
+  await openTab(page, "Estudo geral");
+  await page.getByLabel("Material de estudo").fill("Derivadas parciais: a derivada em x trata y como constante.");
+  await page.getByTestId("generate").click();
+  const cloze = page.getByTestId("card-item").nth(1);
+  const exportButton = page.getByRole("button", { name: "Baixar .apkg" });
+  await cloze.getByLabel("Editar card").click();
+  await cloze.getByLabel("Frente do card").fill("Card sem lacuna");
+  await expect(cloze.getByText("Inclua uma lacuna válida", { exact: false })).toBeVisible();
+  await expect(exportButton).toBeDisabled();
+  await cloze.getByLabel("Frente do card").fill("O gradiente é {{c1::(fx, fy)}}.");
+  await cloze.getByLabel("Concluir edição").click();
+  await expect(page.getByTestId("send-to-anki")).toBeDisabled();
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const [download] = await Promise.all([page.waitForEvent("download"), exportButton.click()]);
+    expect(download.suggestedFilename()).toMatch(/\.apkg$/);
+    expect(await download.failure()).toBeNull();
+    await expect(exportButton).toBeEnabled();
+  }
+  await page.getByRole("button", { name: "Histórico" }).click();
+  await expect(page.getByText("Últimos 3 cards enviados ou exportados neste navegador.")).toBeVisible();
+});
+
+test("entrega os cards mesmo quando o contexto e o histórico falham, com nova tentativa só do registro", async ({
+  page,
+}) => {
+  const { added } = await mockBackend(page, { sharedData: true });
+  const collections = new Map<string, unknown[]>();
+  const historyAttempts: unknown[][] = [];
+  await page.route("**/api/store", async (route) => {
+    const { op, store, values } = route.request().postDataJSON();
+    if (op === "put" && store === "contexts") return route.fulfill({ status: 503 });
+    if (op === "mergeMany" && store === "history") {
+      historyAttempts.push(values);
+      if (historyAttempts.length === 1) return route.fulfill({ status: 503 });
+    }
+    if (op === "putMany" || op === "mergeMany") collections.set(store, values);
+    const result = op === "getAll" ? (collections.get(store) ?? []) : null;
+    return route.fulfill({ json: { result } });
+  });
+
+  await page.goto("/");
+  await openTab(page, "Estudo geral");
+  await expect(page.getByTestId("anki-status")).toContainText("Anki conectado");
+  await page
+    .getByLabel("Material de estudo")
+    .fill(
+      "Derivadas parciais medem taxas de variação com as demais variáveis fixas. O gradiente reúne essas derivadas.",
+    );
+  await page.getByTestId("generate").click();
+  await expect(page.getByTestId("plan-review")).toBeVisible();
+  await expect(page.getByText("Não consegui salvar o material na biblioteca.", { exact: false })).toBeVisible();
+  await page.getByTestId("send-to-anki").click();
+  await expect(page.getByText("3 enviados para Faculdade::Cálculo II")).toBeVisible();
+
+  const retry = page.getByRole("button", { name: "Tentar salvar histórico" });
+  await expect(retry).toBeEnabled();
+  expect(added).toHaveLength(3);
+  await retry.click();
+  await expect(page.getByText("Histórico salvo.")).toBeVisible({ timeout: 15_000 });
+  expect(added).toHaveLength(3);
+  expect(historyAttempts).toHaveLength(2);
+  expect(historyAttempts[1]).toEqual(historyAttempts[0]);
+});

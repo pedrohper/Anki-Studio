@@ -122,3 +122,11 @@ export function toMediaFilename(base: string, extension = "mp3"): string {
     .slice(0, 50);
   return `ankistudio_${slug || "audio"}.${extension}`;
 }
+export const PART_MAX_CHARS = 18_000;
+export const MAX_PARTS = 8;
+
+export function generationMaterialError(text: string): string | undefined {
+  if (text.trim().length > PART_MAX_CHARS * MAX_PARTS || splitMaterial(text, PART_MAX_CHARS).length > MAX_PARTS) {
+    return `Material grande demais para uma rodada. Divida em capítulos (até ${MAX_PARTS} partes de ${PART_MAX_CHARS.toLocaleString("pt-BR")} caracteres).`;
+  }
+}

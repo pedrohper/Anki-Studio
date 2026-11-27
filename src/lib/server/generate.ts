@@ -7,16 +7,12 @@ import type { CardType } from "@/lib/schemas/tab";
 import { hasCloze } from "@/lib/shared/cloze";
 import { createId } from "@/lib/shared/id";
 import { llmText, llmTextList } from "@/lib/shared/llm-zod";
-import { normalizeForCompare, splitMaterial } from "@/lib/shared/text";
+import { MAX_PARTS, normalizeForCompare, PART_MAX_CHARS, splitMaterial } from "@/lib/shared/text";
 import { ApiError } from "./errors";
 import type { CompleteJson, ResolvedLlm } from "./llm";
 import { buildGenerationSystemPrompt, buildGenerationUserPrompt } from "./prompts/generation";
 import { sanitizeCardHtml, toPlainText } from "./sanitize";
 
-/** Tamanho de cada parte enviada ao modelo (cabe folgado no contexto). */
-export const PART_MAX_CHARS = 18_000;
-/** Acima disso a requisição fica cara e lenta demais para uma rodada só. */
-export const MAX_PARTS = 8;
 const WORDS_PER_PART = 12;
 const CONCURRENCY = 3;
 

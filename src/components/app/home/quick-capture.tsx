@@ -11,6 +11,7 @@ import { api } from "@/lib/client/api";
 import { readStudyFile } from "@/lib/client/files";
 import { takeSharedItem } from "@/lib/client/share";
 import type { Tab } from "@/lib/schemas/tab";
+import { generationMaterialError } from "@/lib/shared/text";
 import { cn } from "@/lib/utils";
 import type { GenerationDraft } from "../cards/material-input";
 
@@ -73,6 +74,8 @@ export function QuickCapture({
         sourceLabel = extracted.title;
       }
       if (material.length < 20) throw new Error("Escreva, cole ou arraste um pouco mais de conteúdo.");
+      const materialError = generationMaterialError(material);
+      if (materialError) throw new Error(materialError);
       if (tabs.length === 1 && tabs[0]) {
         return {
           tabId: tabs[0].id,

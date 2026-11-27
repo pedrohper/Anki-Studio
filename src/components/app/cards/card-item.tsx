@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckIcon, EyeIcon, PencilIcon, ShieldAlertIcon, ShieldCheckIcon, Volume2Icon } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -19,13 +19,16 @@ export function CardItem({
   onChange,
   onPlayAudio,
   audioLoading,
+  validationError,
 }: {
   item: ReviewItem;
   index: number;
   onChange: (item: ReviewItem) => void;
   onPlayAudio?: () => void;
   audioLoading?: boolean;
+  validationError?: string;
 }) {
+  const errorId = useId();
   const [editing, setEditing] = useState(false);
   const [reveal, setReveal] = useState(false);
   const { card } = item;
@@ -106,6 +109,7 @@ export function CardItem({
           <div className="grid gap-2">
             <Textarea
               aria-label="Frente do card"
+              aria-describedby={validationError ? errorId : undefined}
               rows={3}
               className="font-mono text-xs"
               value={card.front}
@@ -113,6 +117,7 @@ export function CardItem({
             />
             <Textarea
               aria-label="Verso do card"
+              aria-describedby={validationError ? errorId : undefined}
               rows={4}
               className="font-mono text-xs"
               value={card.back}
@@ -127,6 +132,11 @@ export function CardItem({
             <CardHtml html={card.front} cloze={cloze} reveal={reveal} className="font-medium" />
             {card.back && <CardHtml html={card.back} className="text-muted-foreground sm:border-l sm:pl-4" />}
           </div>
+        )}
+        {validationError && (
+          <p id={errorId} className="text-destructive text-xs">
+            {validationError}
+          </p>
         )}
         {item.review && item.review.verdict !== "ok" && !item.reviewResolved && !locked && (
           <ReviewSuggestion item={item} onChange={onChange} />

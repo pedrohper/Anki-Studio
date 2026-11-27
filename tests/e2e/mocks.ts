@@ -34,7 +34,13 @@ const PROVIDERS = ["deepseek", "openai", "gemini", "openrouter", "groq", "mistra
 
 export async function mockBackend(
   page: Page,
-  { onboarding = false, serverKey = true, anki = true, settings = {} as Record<string, unknown> } = {},
+  {
+    onboarding = false,
+    serverKey = true,
+    anki = true,
+    sharedData = false,
+    settings = {} as Record<string, unknown>,
+  } = {},
 ) {
   const added: unknown[] = [];
   const actions: string[] = [];
@@ -54,6 +60,7 @@ export async function mockBackend(
         defaultGenerator: { provider: "deepseek", model: "" },
         passwordProtected: false,
         lanAccess: true,
+        sharedData,
       },
     }),
   );

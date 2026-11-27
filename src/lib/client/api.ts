@@ -85,6 +85,7 @@ async function sendWithMethod(
     throw new ApiRequestError("Sem conexão com o servidor.", 0, "offline");
   });
 
+  recordUsageHeader(response.headers.get("x-llm-usage"), notifyUsage);
   if (!response.ok) {
     let message = `Erro ${response.status}`;
     let code: string | undefined;
@@ -111,8 +112,6 @@ async function request<T extends ZodType>(
   provider?: ProviderId,
 ): Promise<z.output<T>> {
   const response = await send(path, body, provider ? keyFor(provider) : undefined);
-  // Tokens gastos nesta chamada, para o painel de custos.
-  recordUsageHeader(response.headers.get("x-llm-usage"), notifyUsage);
   return schema.parse(await response.json());
 }
 

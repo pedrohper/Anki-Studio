@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { modelRefSchema, providerIdSchema } from "@/lib/llm/providers";
+import { generationMaterialError } from "@/lib/shared/text";
 import { ttsVoiceRefSchema } from "@/lib/tts/voices";
+import { MAX_CARD_BACK, MAX_CARD_FRONT } from "./card";
 import { cardTypeSchema, tabForGenerationSchema, tabSettingsSchema } from "./tab";
 
 export const MAX_MATERIAL_CHARS = 160_000;
@@ -25,8 +27,12 @@ export const generateRequestSchema = z
     purpose: z.enum(["study", "reinforcement"]).default("study"),
   })
   .superRefine((value, ctx) => {
-    if (value.mode === "material" && value.material.trim().length < 20) {
-      ctx.addIssue({ code: "custom", path: ["material"], message: "Envie um material com pelo menos algumas frases." });
+    if (value.mode === "material") {
+      const message =
+        value.material.trim().length < 20
+          ? "Envie um material com pelo menos algumas frases."
+          : generationMaterialError(value.material);
+      if (message) ctx.addIssue({ code: "custom", path: ["material"], message });
     }
     if (value.mode === "wordlist" && value.words.length === 0) {
       ctx.addIssue({ code: "custom", path: ["words"], message: "Informe pelo menos uma palavra." });
@@ -83,21 +89,25 @@ export const ttsRequestSchema = z.object({
 export type TtsRequest = z.infer<typeof ttsRequestSchema>;
 export const ttsResponseSchema = z.object({ audioBase64: z.string(), mimeType: z.string() });
 
+const mediaFilenameSchema = z.string().regex(/^[\w.-]{1,120}$/);
+
 export const apkgRequestSchema = z.object({
   deckName: z.string().trim().min(1).max(200),
+  sourceLabel: z.string().trim().max(200).optional(),
   cards: z
     .array(
       z.object({
         type: cardTypeSchema,
-        front: z.string().min(1).max(6_000),
-        back: z.string().max(10_000),
+        front: z.string().min(1).max(MAX_CARD_FRONT),
+        back: z.string().max(MAX_CARD_BACK),
+        audioFilename: mediaFilenameSchema.optional(),
         tags: z.array(z.string().max(80)).max(20).default([]),
       }),
     )
     .min(1)
     .max(500),
   media: z
-    .array(z.object({ filename: z.string().regex(/^[\w.-]{1,120}$/), dataBase64: z.string().max(2_000_000) }))
+    .array(z.object({ filename: mediaFilenameSchema, dataBase64: z.string().max(2_000_000) }))
     .max(500)
     .default([]),
 });

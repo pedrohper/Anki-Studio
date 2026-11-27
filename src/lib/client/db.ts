@@ -2,6 +2,7 @@
 
 import { type DBSchema, type IDBPDatabase, openDB } from "idb";
 import { createDefaultTabs } from "@/lib/default-tabs";
+import { appConfigSchema } from "@/lib/schemas/api";
 import type { FeedbackEvent, HistoryEntry } from "@/lib/schemas/storage";
 import type { Tab } from "@/lib/schemas/tab";
 import type { ContextEntry } from "@/lib/shared/context-search";
@@ -26,6 +27,7 @@ interface StudioDB extends DBSchema {
 }
 
 type StoreName = "tabs" | "contexts" | "history" | "feedback" | "kv";
+type RecordStoreName = Exclude<StoreName, "kv">;
 
 let dbPromise: Promise<IDBPDatabase<StudioDB>> | undefined;
 
@@ -42,6 +44,9 @@ export function getDb() {
       feedback.createIndex("byTab", "tabId");
       db.createObjectStore("kv");
     },
+  }).catch((error) => {
+    dbPromise = undefined;
+    throw error;
   });
   return dbPromise;
 }
@@ -50,7 +55,7 @@ interface Backend {
   getAll<T>(store: StoreName): Promise<T[]>;
   get<T>(store: StoreName, key: string): Promise<T | undefined>;
   put(store: StoreName, value: unknown, key?: string): Promise<void>;
-  putMany(store: StoreName, values: unknown[]): Promise<void>;
+  putMany(store: RecordStoreName, values: Array<{ id: string }>, keepExisting?: boolean): Promise<void>;
   delete(store: StoreName, key: string): Promise<void>;
   deleteWhere(store: StoreName, field: string, equals: string): Promise<void>;
 }
@@ -69,9 +74,12 @@ const localBackend: Backend = {
     const db = (await getDb()) as AnyDb;
     await (store === "kv" ? db.put(store, value, key) : db.put(store, value));
   },
-  async putMany(store, values) {
+  async putMany(store, values, keepExisting) {
     const tx = ((await getDb()) as AnyDb).transaction(store, "readwrite");
-    for (const value of values) await tx.store.put(value);
+    for (const value of values) {
+      if (keepExisting && (await tx.store.getKey(value.id)) !== undefined) continue;
+      await tx.store.put(value);
+    }
     await tx.done;
   },
   async delete(store, key) {
@@ -100,34 +108,36 @@ const serverBackend: Backend = {
   getAll: (store) => storeOp({ op: "getAll", store }),
   get: async (store, key) => (await storeOp({ op: "get", store, key })) ?? undefined,
   put: (store, value, key) => storeOp({ op: "put", store, value, key }),
-  putMany: (store, values) => storeOp({ op: "putMany", store, values }),
+  putMany: (store, values, keepExisting) => storeOp({ op: keepExisting ? "mergeMany" : "putMany", store, values }),
   delete: (store, key) => storeOp({ op: "delete", store, key }),
   deleteWhere: (store, field, equals) => storeOp({ op: "deleteWhere", store, field, equals }),
 };
 
 let backendPromise: Promise<Backend> | undefined;
 
-/** Pergunta uma vez ao servidor se os dados ficam no PC. Sem resposta, usa o navegador. */
+/** Só fixa o modo de armazenamento após confirmar a configuração e concluir a migração. */
 function backend(): Promise<Backend> {
   backendPromise ??= (async () => {
     if (typeof window === "undefined" || typeof fetch === "undefined") return localBackend;
-    try {
-      const response = await fetch("/api/config");
-      const config = (await response.json()) as { sharedData?: boolean };
-      if (!config.sharedData) return localBackend;
-      await bringLocalDataToPc();
-      return serverBackend;
-    } catch {
-      return localBackend;
-    }
-  })();
+    const response = await fetch("/api/config").catch(() => {
+      throw new Error("Não consegui carregar a configuração de armazenamento.");
+    });
+    if (!response.ok) throw new Error(`Não consegui confirmar onde guardar os dados (erro ${response.status}).`);
+    const config = appConfigSchema.parse(await response.json());
+    if (!config.sharedData) return localBackend;
+    await bringLocalDataToPc();
+    return serverBackend;
+  })().catch((error) => {
+    backendPromise = undefined;
+    throw error;
+  });
   return backendPromise;
 }
 
 /** Os testes usam o navegador (IndexedDB) direto. */
-export function resetDbConnection() {
+export function resetDbConnection(useLocal = true) {
   dbPromise = undefined;
-  backendPromise = Promise.resolve(localBackend);
+  backendPromise = useLocal ? Promise.resolve(localBackend) : undefined;
 }
 
 export function isSharedStorage(): Promise<boolean> {
@@ -141,12 +151,8 @@ const MIGRATED_KEY = "migratedToPc";
  * tinha (abas, histórico, conquistas...) sem apagar nada de nenhum dos lados.
  */
 async function bringLocalDataToPc() {
-  let db: AnyDb;
-  try {
-    db = (await getDb()) as AnyDb;
-  } catch {
-    return; // navegador sem IndexedDB: nada para trazer
-  }
+  if (typeof indexedDB === "undefined") return; // navegador sem IndexedDB: nada para trazer
+  const db = await getDb();
   if (await db.get("kv", MIGRATED_KEY)) return;
   for (const store of ["tabs", "contexts", "history", "feedback"] as const) {
     const values = await db.getAll(store);
@@ -227,8 +233,8 @@ export async function deleteContext(id: string) {
 
 // ---------- histórico ----------
 
-export async function addHistory(entries: HistoryEntry[]) {
-  if (entries.length) await (await backend()).putMany("history", entries);
+export async function addHistory(entries: HistoryEntry[], options?: { keepExisting: boolean }) {
+  if (entries.length) await (await backend()).putMany("history", entries, options?.keepExisting);
 }
 
 export async function listHistory(limit = 300): Promise<HistoryEntry[]> {

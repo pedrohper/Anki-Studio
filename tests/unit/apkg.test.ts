@@ -3,6 +3,7 @@ import path from "node:path";
 import { unzipSync } from "fflate";
 import initSqlJs from "sql.js";
 import { describe, expect, it } from "vitest";
+import { POST as exportApkg } from "@/app/api/apkg/route";
 import { buildApkg, checksum, deckIdFor, guidFor } from "@/lib/server/apkg";
 
 async function openCollection(file: Uint8Array) {
@@ -13,6 +14,44 @@ async function openCollection(file: Uint8Array) {
 }
 
 describe("buildApkg", () => {
+  it("recusa o lote inteiro se um cloze perder a lacuna após sanitizar", async () => {
+    const response = await exportApkg(
+      new Request("http://localhost/api/apkg", {
+        method: "POST",
+        body: JSON.stringify({
+          deckName: "Cálculo",
+          cards: [
+            { type: "basic", front: "Pergunta", back: "Resposta" },
+            { type: "cloze", front: "Sem lacuna <script>{{c1::omitida}}</script>", back: "" },
+          ],
+        }),
+      }),
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: { code: "invalid_card", message: expect.stringContaining("Card 2") },
+    });
+  });
+
+  it("adiciona fonte e áudio depois de validar os campos do card", async () => {
+    const response = await exportApkg(
+      new Request("http://localhost/api/apkg", {
+        method: "POST",
+        body: JSON.stringify({
+          deckName: "Cálculo",
+          sourceLabel: "Capítulo <1>",
+          cards: [{ type: "basic", front: "x".repeat(6_000), back: "y".repeat(10_000), audioFilename: "voz.mp3" }],
+          media: [{ filename: "voz.mp3", dataBase64: "YQ==" }],
+        }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    const { db } = await openCollection(new Uint8Array(await response.arrayBuffer()));
+    const fields = db.exec("SELECT flds FROM notes")[0]?.values[0]?.[0];
+    expect(fields).toEqual(expect.stringContaining("[sound:voz.mp3]"));
+    expect(fields).toEqual(expect.stringContaining("Fonte: Capítulo &lt;1&gt;"));
+    db.close();
+  });
   it("gera um pacote com notas, cards, baralho e mídia", async () => {
     const file = await buildApkg(
       "Faculdade::Cálculo II",

@@ -1,16 +1,39 @@
 import { z } from "zod";
+import { hasCloze } from "@/lib/shared/cloze";
 import { llmText } from "@/lib/shared/llm-zod";
+import { stripHtml } from "@/lib/shared/text";
 import { cardTypeSchema } from "./tab";
+
+export const MAX_CARD_FRONT = 6_000;
+export const MAX_CARD_BACK = 10_000;
 
 export const cardSchema = z.object({
   id: z.string().min(1),
   type: cardTypeSchema,
-  front: z.string().trim().min(1).max(6_000),
-  back: z.string().max(10_000),
+  front: z.string().trim().min(1).max(MAX_CARD_FRONT),
+  back: z.string().max(MAX_CARD_BACK),
   /** Texto que vira áudio (TTS) quando a aba tem áudio ligado. */
   audioText: z.string().trim().max(600).optional(),
 });
 export type Card = z.infer<typeof cardSchema>;
+
+export function cardContentError({ type, front, back }: Pick<Card, "type" | "front" | "back">): string | undefined {
+  if (!stripHtml(front)) return "Preencha a frente do card.";
+  if (type === "cloze" && !hasCloze(front)) return "Inclua uma lacuna válida, como {{c1::resposta}}.";
+  if (type === "basic" && !stripHtml(back)) return "Preencha o verso do card.";
+}
+
+export function cardEditError(card: Card): string | undefined {
+  if (card.front.length > MAX_CARD_FRONT) return "A frente do card excedeu o limite de 6.000 caracteres.";
+  if (card.back.length > MAX_CARD_BACK) return "O verso do card excedeu o limite de 10.000 caracteres.";
+  return cardContentError(card);
+}
+
+export function withCardSource(back: string, sourceLabel: string): string {
+  if (!sourceLabel) return back;
+  const source = sourceLabel.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  return `${back}${back ? "<br>" : ""}<small>Fonte: ${source}</small>`;
+}
 
 /** Card como a IA devolve: mais tolerante, normalizado depois no servidor. */
 export const llmCardSchema = z.object({

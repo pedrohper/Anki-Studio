@@ -1,15 +1,19 @@
+import { stripHtml } from "./text";
+
 const CLOZE_PATTERN = /\{\{c(\d+)::([\s\S]*?)(?:::([\s\S]*?))?\}\}/g;
 
 /** Verdadeiro quando o texto tem pelo menos uma lacuna {{c1::...}}. */
 export function hasCloze(text: string): boolean {
-  CLOZE_PATTERN.lastIndex = 0;
-  return CLOZE_PATTERN.test(text);
+  return clozeNumbers(text).length > 0;
 }
 
 /** Números de lacuna usados no texto (c1, c2...), em ordem crescente. */
 export function clozeNumbers(text: string): number[] {
   const numbers = new Set<number>();
-  for (const match of text.matchAll(CLOZE_PATTERN)) numbers.add(Number(match[1]));
+  for (const [, number, answer] of text.matchAll(CLOZE_PATTERN)) {
+    const n = Number(number);
+    if (Number.isSafeInteger(n) && n > 0 && stripHtml(answer ?? "")) numbers.add(n);
+  }
   return [...numbers].sort((a, b) => a - b);
 }
 

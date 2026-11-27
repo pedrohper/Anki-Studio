@@ -4,8 +4,10 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { zipSync } from "fflate";
 import initSqlJs, { type SqlJsStatic } from "sql.js";
+import { cardContentError, withCardSource } from "@/lib/schemas/card";
 import { clozeNumbers } from "@/lib/shared/cloze";
 import { stripHtml } from "@/lib/shared/text";
+import { ApiError } from "./errors";
 
 /**
  * Gera um arquivo .apkg (formato de pacote do Anki) sem depender do Anki:
@@ -19,6 +21,7 @@ export interface ApkgCard {
   front: string;
   back: string;
   tags: string[];
+  audioFilename?: string;
 }
 
 export interface ApkgMedia {
@@ -179,7 +182,20 @@ export function checksum(firstField: string): number {
   return Number.parseInt(sha1(stripHtml(firstField)).slice(0, 8), 16);
 }
 
-export async function buildApkg(deckName: string, cards: ApkgCard[], media: ApkgMedia[] = []): Promise<Uint8Array> {
+export async function buildApkg(
+  deckName: string,
+  cards: ApkgCard[],
+  media: ApkgMedia[] = [],
+  sourceLabel = "",
+): Promise<Uint8Array> {
+  const filenames = new Set(media.map(({ filename }) => filename));
+  for (const [index, card] of cards.entries()) {
+    const message = cardContentError(card);
+    if (message) throw new ApiError(400, `Card ${index + 1}: ${message}`, "invalid_card");
+    if (card.audioFilename && !filenames.has(card.audioFilename)) {
+      throw new ApiError(400, `Card ${index + 1}: arquivo de áudio ausente.`, "invalid_card");
+    }
+  }
   const SQL = await loadSql();
   const db = new SQL.Database();
   try {
@@ -226,18 +242,18 @@ export async function buildApkg(deckName: string, cards: ApkgCard[], media: Apkg
       noteId += 1;
       const isCloze = card.type === "cloze";
       const ords = isCloze ? clozeNumbers(card.front).map((n) => n - 1) : [0];
-      if (ords.length === 0) continue;
+      const front = card.audioFilename ? `${card.front} [sound:${card.audioFilename}]` : card.front;
 
       const tags = card.tags.length ? ` ${card.tags.join(" ")} ` : "";
       insertNote.run([
         noteId,
-        guidFor(deckName, card.front),
+        guidFor(deckName, front),
         isCloze ? CLOZE_MODEL_ID : BASIC_MODEL_ID,
         nowSec,
         tags,
-        `${card.front}\u001f${card.back}`,
-        stripHtml(card.front),
-        checksum(card.front),
+        `${front}\u001f${withCardSource(card.back, sourceLabel)}`,
+        stripHtml(front),
+        checksum(front),
       ]);
       for (const ord of ords) {
         cardId += 1;

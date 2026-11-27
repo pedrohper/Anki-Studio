@@ -37,6 +37,10 @@ const PURIFY_CONFIG = {
   ALLOWED_ATTR: ["style", "class", "colspan"],
 };
 
+export function sanitizeEditedHtml(html: string): string {
+  return typeof window === "undefined" ? html : DOMPurify.sanitize(html, PURIFY_CONFIG).trim();
+}
+
 /**
  * Mostra o HTML de um card. O servidor já sanitiza o que vem da IA, mas a
  * pessoa pode editar o card, então o navegador sanitiza de novo antes de exibir.
