@@ -50,6 +50,7 @@ test("pontos fracos: a IA agrupa os erros e gera reforço", async ({ page }) => 
 test("o que chega pelo Compartilhar do celular cai na captura rápida", async ({ page }) => {
   await mockBackend(page);
   await page.goto("/");
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller));
   await page.evaluate(() => {
     const form = document.createElement("form");
     form.method = "POST";
