@@ -1,6 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { headers } from "next/headers";
+import { ThemeProvider } from "next-themes";
 import { PwaRegister } from "@/components/app/common/pwa-register";
+import { PrivacyNotice } from "@/components/app/settings/privacy-notice";
+import { readCspNonce } from "@/lib/server/security-headers";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -32,7 +36,11 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // A leitura dos cabeçalhos torna o layout dinâmico por requisição, requisito
+  // do Next.js para aplicar o nonce de CSP nos scripts internos e no tema.
+  const nonce = readCspNonce(await headers());
+
   return (
     <html
       lang="pt-BR"
@@ -40,7 +48,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-background text-foreground">
-        <Providers>{children}</Providers>
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange nonce={nonce}>
+          <Providers>
+            {children}
+            <PrivacyNotice variant="footer" />
+          </Providers>
+        </ThemeProvider>
         <PwaRegister />
       </body>
     </html>

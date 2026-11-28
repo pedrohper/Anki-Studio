@@ -6,10 +6,13 @@ import { DEFAULT_GENERATOR, modelRefSchema, type ProviderId, providerIdSchema } 
 import { type KeyedTtsProviderId, ttsProviderIdSchema } from "@/lib/tts/voices";
 
 /**
- * Preferências do visitante. A chave da DeepSeek só vai para o localStorage
- * se a pessoa marcar "lembrar neste navegador"; senão fica na sessionStorage
- * e some quando a aba do navegador fecha.
+ * Preferências do visitante. A opção "lembrar neste navegador" vem desligada
+ * por padrão: chaves de IA, voz (TTS) e AnkiConnect ficam apenas na
+ * `sessionStorage` e somem ao fechar a aba; só vão para `localStorage` se a
+ * pessoa ativar explicitamente `rememberKey`.
  */
+
+export const DEFAULT_REMEMBER_KEY = false;
 
 const settingsSchema = z.object({
   /** Legado (só DeepSeek). Migrado para providerKeys. */
@@ -22,7 +25,7 @@ const settingsSchema = z.object({
   generator: modelRefSchema.default(DEFAULT_GENERATOR),
   /** Modelo padrão que revisa os cards (null = sem revisão). */
   reviewer: modelRefSchema.nullable().default(null),
-  rememberKey: z.boolean().default(false),
+  rememberKey: z.boolean().default(DEFAULT_REMEMBER_KEY),
   ankiMode: z.enum(["auto", "direct", "proxy"]).default("auto"),
   ankiUrl: z.string().default("http://127.0.0.1:8765"),
   ankiKey: z.string().default(""),
@@ -62,6 +65,12 @@ function safeSet(storage: () => Storage, key: string, value: string | null) {
   }
 }
 
+function hasAnySessionKey(keys: Pick<Settings, "providerKeys" | "ttsKeys" | "ankiKey">): boolean {
+  return (
+    Object.keys(keys.providerKeys).length > 0 || Object.keys(keys.ttsKeys).length > 0 || keys.ankiKey.trim().length > 0
+  );
+}
+
 function load(): Settings {
   if (loaded || typeof window === "undefined") return current;
   loaded = true;
@@ -71,10 +80,28 @@ function load(): Settings {
     const session = readSessionKeys();
     const providerKeys = parsed.rememberKey ? parsed.providerKeys : session.providerKeys;
     const ttsKeys = parsed.rememberKey ? parsed.ttsKeys : session.ttsKeys;
+    const ankiKey = parsed.rememberKey ? parsed.ankiKey : session.ankiKey;
     // Migração da primeira versão, que só tinha a chave da DeepSeek.
     const legacy = parsed.rememberKey ? parsed.apiKey : (safeGet(() => sessionStorage, LEGACY_SESSION_KEY) ?? "");
     if (legacy && !providerKeys.deepseek) providerKeys.deepseek = legacy;
-    current = { ...parsed, apiKey: "", providerKeys, ttsKeys };
+    current = { ...parsed, apiKey: "", providerKeys, ttsKeys, ankiKey };
+
+    // Se `rememberKey` estiver desligado mas houver chaves antigas gravadas no
+    // localStorage (ex.: versão anterior de `ankiKey`), limpa do disco imediatamente.
+    if (
+      !parsed.rememberKey &&
+      raw &&
+      (parsed.apiKey ||
+        Object.keys(parsed.providerKeys).length > 0 ||
+        Object.keys(parsed.ttsKeys).length > 0 ||
+        parsed.ankiKey)
+    ) {
+      safeSet(
+        () => localStorage,
+        STORAGE_KEY,
+        JSON.stringify({ ...parsed, apiKey: "", providerKeys: {}, ttsKeys: {}, ankiKey: "" }),
+      );
+    }
   } catch {
     current = DEFAULTS;
   }
@@ -88,18 +115,19 @@ export function getSettings(): Settings {
 const sessionKeysSchema = z.object({
   providerKeys: settingsSchema.shape.providerKeys,
   ttsKeys: settingsSchema.shape.ttsKeys,
+  ankiKey: settingsSchema.shape.ankiKey,
 });
 
-function readSessionKeys(): Pick<Settings, "providerKeys" | "ttsKeys"> {
+function readSessionKeys(): Pick<Settings, "providerKeys" | "ttsKeys" | "ankiKey"> {
   try {
     const raw = safeGet(() => sessionStorage, SESSION_KEY);
-    if (!raw) return { providerKeys: {}, ttsKeys: {} };
+    if (!raw) return { providerKeys: {}, ttsKeys: {}, ankiKey: "" };
     const data: unknown = JSON.parse(raw);
     // Formato antigo: o objeto era só as chaves de IA.
-    const isLegacy = typeof data === "object" && data !== null && !("providerKeys" in data);
+    const isLegacy = typeof data === "object" && data !== null && !("providerKeys" in data) && !("ttsKeys" in data);
     return sessionKeysSchema.parse(isLegacy ? { providerKeys: data } : data);
   } catch {
-    return { providerKeys: {}, ttsKeys: {} };
+    return { providerKeys: {}, ttsKeys: {}, ankiKey: "" };
   }
 }
 
@@ -111,10 +139,19 @@ export function updateSettings(patch: Partial<Settings>) {
     apiKey: "",
     providerKeys: remember ? current.providerKeys : {},
     ttsKeys: remember ? current.ttsKeys : {},
+    ankiKey: remember ? current.ankiKey : "",
   };
   safeSet(() => localStorage, STORAGE_KEY, JSON.stringify(persisted));
-  const sessionKeys = { providerKeys: current.providerKeys, ttsKeys: current.ttsKeys };
-  safeSet(() => sessionStorage, SESSION_KEY, remember ? null : JSON.stringify(sessionKeys));
+  const sessionKeys = {
+    providerKeys: current.providerKeys,
+    ttsKeys: current.ttsKeys,
+    ankiKey: current.ankiKey,
+  };
+  safeSet(
+    () => sessionStorage,
+    SESSION_KEY,
+    remember || !hasAnySessionKey(sessionKeys) ? null : JSON.stringify(sessionKeys),
+  );
   safeSet(() => sessionStorage, LEGACY_SESSION_KEY, null);
   for (const listener of listeners) listener();
 }
