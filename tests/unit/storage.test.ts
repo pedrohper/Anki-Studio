@@ -1,9 +1,15 @@
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
+import { openDB } from "idb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { exportBackup, exportTab, importBackup, tabFromExport } from "@/lib/client/backup";
 import * as db from "@/lib/client/db";
 import { createDefaultTabs } from "@/lib/default-tabs";
+import { createReview } from "@/lib/review";
+import { studyPlanSchema } from "@/lib/schemas/card";
+import type { ReviewDraft } from "@/lib/schemas/review-draft";
+import type { FeedbackEvent, HistoryEntry } from "@/lib/schemas/storage";
+import { plan } from "../e2e/mocks";
 
 beforeEach(() => {
   globalThis.indexedDB = new IDBFactory();
@@ -40,6 +46,94 @@ it("tenta novamente após falhas na configuração e na migração, sem gravar l
 });
 
 describe("armazenamento no navegador", () => {
+  it("migra o IndexedDB da versão 1 para a 2 preservando dados e índices", async () => {
+    const [tab] = createDefaultTabs();
+    const createdAt = "2026-01-01T00:00:00.000Z";
+    const context = {
+      id: "c1",
+      tabId: tab!.id,
+      title: "Anotações",
+      content: "Material",
+      fingerprint: "fp",
+      createdAt,
+    };
+    const history: HistoryEntry = {
+      id: "h1",
+      tabId: tab!.id,
+      tabName: tab!.name,
+      deckName: "Baralho",
+      subject: "Cálculo",
+      type: "basic",
+      front: "Pergunta",
+      back: "Resposta",
+      destination: "anki",
+      createdAt,
+    };
+    const feedback: FeedbackEvent = { id: "f1", tabId: tab!.id, kind: "kept", createdAt };
+    const previous = await openDB("anki-studio", 1, {
+      upgrade(connection) {
+        connection.createObjectStore("tabs", { keyPath: "id" });
+        const contexts = connection.createObjectStore("contexts", { keyPath: "id" });
+        contexts.createIndex("byTab", "tabId");
+        contexts.createIndex("byFingerprint", "fingerprint");
+        connection.createObjectStore("history", { keyPath: "id" }).createIndex("byCreatedAt", "createdAt");
+        connection.createObjectStore("feedback", { keyPath: "id" }).createIndex("byTab", "tabId");
+        connection.createObjectStore("kv");
+      },
+    });
+    try {
+      await Promise.all([
+        previous.put("tabs", tab),
+        previous.put("contexts", context),
+        previous.put("history", history),
+        previous.put("feedback", feedback),
+        previous.put("kv", ["gradiente"], "knownWords"),
+      ]);
+    } finally {
+      previous.close();
+    }
+
+    const upgraded = await db.getDb();
+    expect(upgraded.version).toBe(2);
+    expect(upgraded.objectStoreNames.contains("reviewDrafts")).toBe(true);
+    expect(await upgraded.get("tabs", tab!.id)).toEqual(tab);
+    expect(await upgraded.getFromIndex("contexts", "byTab", tab!.id)).toEqual(context);
+    expect(await upgraded.getFromIndex("contexts", "byFingerprint", context.fingerprint)).toEqual(context);
+    expect(await upgraded.getFromIndex("history", "byCreatedAt", createdAt)).toEqual(history);
+    expect(await upgraded.getFromIndex("feedback", "byTab", tab!.id)).toEqual(feedback);
+    expect(await db.getKnownWords()).toEqual(["gradiente"]);
+    expect(await db.getReviewDraft(tab!.id)).toBeUndefined();
+  });
+
+  it("grava, atualiza e apaga rascunhos por aba, com leitura após reabrir a conexão", async () => {
+    const review = createReview(studyPlanSchema.parse(plan), {
+      sourceLabel: "Aula",
+      mode: "material",
+      words: [],
+      fallbackDeck: "",
+    });
+    const draft: ReviewDraft = { id: "estudo-geral", version: 1, updatedAt: "2026-01-01T00:00:00.000Z", review };
+    const other = { ...draft, id: "ingles-i1" };
+    const first = review.items[0]!;
+    const updated: ReviewDraft = {
+      ...draft,
+      updatedAt: "2026-01-01T00:00:01.000Z",
+      review: { ...review, items: [{ ...first, card: { ...first.card, front: "" } }, ...review.items.slice(1)] },
+    };
+    expect(await db.getReviewDraft(draft.id)).toBeUndefined();
+    await db.saveReviewDraft(draft);
+    await db.saveReviewDraft(other);
+    await db.saveReviewDraft(updated);
+    (await db.getDb()).close();
+    db.resetDbConnection();
+
+    expect(await db.getReviewDraft(draft.id)).toEqual(updated);
+    expect(await db.getReviewDraft(other.id)).toEqual(other);
+    await db.deleteReviewDraft(draft.id);
+    expect(await db.getReviewDraft(draft.id)).toBeUndefined();
+    expect(await db.getReviewDraft(other.id)).toEqual(other);
+  });
+
   it("cria as abas-modelo no primeiro acesso, uma vez só", async () => {
     const first = await db.listTabs();
     expect(first.map((tab) => tab.id)).toEqual(["estudo-geral", "ingles-i1"]);

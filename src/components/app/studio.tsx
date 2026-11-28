@@ -16,11 +16,11 @@ import { toast } from "sonner";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useReviewDrafts } from "@/hooks/use-review-drafts";
 import { useEffectiveModels, useHasAiAccess, useSaveTab, useTabs } from "@/hooks/use-studio";
 import { tabFromExport } from "@/lib/client/backup";
 import { updateSettings, useIsClient, useSettings } from "@/lib/client/settings";
 import { PROVIDERS } from "@/lib/llm/providers";
-import type { ReviewState } from "@/lib/review";
 import type { Tab } from "@/lib/schemas/tab";
 import { SITE_LINKS } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -57,8 +57,8 @@ function readActiveTab(): string | null {
 export function Studio() {
   const { data: tabs, isPending, isError: tabsFailed, refetch: refetchTabs } = useTabs();
   const saveTab = useSaveTab();
+  const drafts = useReviewDrafts();
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [reviews, setReviews] = useState<Record<string, ReviewState | undefined>>({});
   const [creating, setCreating] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** Passo a passo de como instalar o AnkiConnect. */
@@ -102,6 +102,9 @@ export function Studio() {
 
   const selectTab = (id: string) => {
     setActiveId(id);
+    if (id !== HOME && id !== WEAK && id !== ACHIEVEMENTS) {
+      drafts.ensureTabLoaded(id);
+    }
     try {
       localStorage.setItem(ACTIVE_TAB_KEY, id);
     } catch {
@@ -110,6 +113,11 @@ export function Studio() {
   };
 
   const activeTab = tabs?.find((tab) => tab.id === activeId);
+  const activeTabId = activeTab?.id;
+  const { ensureTabLoaded } = drafts;
+  useEffect(() => {
+    if (activeTabId) ensureTabLoaded(activeTabId);
+  }, [activeTabId, ensureTabLoaded]);
   const hasAi = useHasAiAccess(activeTab);
   const { generator } = useEffectiveModels(activeTab);
 
@@ -191,7 +199,7 @@ export function Studio() {
                 >
                   <span aria-hidden>{tab.emoji}</span>
                   <span className="truncate">{tab.name}</span>
-                  {reviews[tab.id] && (
+                  {drafts.hasTabActivity(tab.id) && (
                     <span className="ml-auto size-1.5 shrink-0 rounded-full bg-primary" title="Revisão em andamento" />
                   )}
                 </button>
@@ -283,11 +291,28 @@ export function Studio() {
             <TabWorkspace
               key={activeTab.id}
               tab={activeTab}
-              review={reviews[activeTab.id]}
-              onReviewChange={(updater) =>
-                setReviews((current) => ({ ...current, [activeTab.id]: updater(current[activeTab.id]) }))
-              }
-              onTabDeleted={() => selectTab(HOME)}
+              draftSnapshot={drafts.getTabSnapshot(activeTab.id)}
+              onReviewChange={(updater) => drafts.changeReview(activeTab.id, updater)}
+              onRetryLoadDraft={() => drafts.retryLoadDraft(activeTab.id)}
+              onResumeDraft={() => {
+                const currentAuto = autoDrafts[activeTab.id];
+                if (currentAuto?.status === "queued") {
+                  setAutoDrafts((current) => ({
+                    ...current,
+                    [activeTab.id]: { draft: currentAuto.draft, status: "paused" },
+                  }));
+                }
+                drafts.resumeDraft(activeTab.id);
+              }}
+              onDiscardDraft={() => {
+                drafts.discardDraft(activeTab.id);
+              }}
+              onRetrySyncDraft={() => drafts.retrySync(activeTab.id)}
+              onPrepareTabRemoval={() => drafts.prepareTabRemoval(activeTab.id)}
+              onFinalizeTabRemoval={async () => {
+                await drafts.finalizeTabRemoval(activeTab.id);
+                selectTab(HOME);
+              }}
               onTabCreated={(tab: Tab) => selectTab(tab.id)}
               autoDraft={autoDrafts[activeTab.id]}
               onAutoDraftStatus={(draft, status) =>

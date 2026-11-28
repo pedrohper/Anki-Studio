@@ -13,6 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import type { TabDraftSnapshot } from "@/hooks/use-review-drafts";
 import {
   useAnkiClient,
   useAnkiStatus,
@@ -36,8 +37,10 @@ import { belongsTo } from "@/lib/shared/decks";
 import { createId, nowIso } from "@/lib/shared/id";
 import { generationMaterialError } from "@/lib/shared/text";
 import { duplicateTab } from "@/lib/tab-utils";
+import { cn } from "@/lib/utils";
 import { type GenerationDraft, MaterialInput } from "../cards/material-input";
 import { PlanReview } from "../cards/plan-review";
+import { ReviewDraftControls } from "../cards/review-draft-controls";
 import { PromptDialog } from "./prompt-dialog";
 import { RefineBanner } from "./refine-banner";
 import { TabEditorDialog } from "./tab-editor-dialog";
@@ -54,27 +57,38 @@ function sample<T>(items: T[], size: number): T[] {
 
 export interface AutoDraft {
   draft: GenerationDraft;
-  status: "queued" | "running" | "failed";
+  status: "queued" | "running" | "failed" | "paused";
 }
 
 export function TabWorkspace({
   tab,
-  review,
+  draftSnapshot,
   onReviewChange,
-  onTabDeleted,
+  onRetryLoadDraft,
+  onResumeDraft,
+  onDiscardDraft,
+  onRetrySyncDraft,
+  onPrepareTabRemoval,
+  onFinalizeTabRemoval,
   onTabCreated,
   autoDraft,
   onAutoDraftStatus,
 }: {
   tab: Tab;
-  review: ReviewState | undefined;
+  draftSnapshot: TabDraftSnapshot;
   onReviewChange: (updater: (review: ReviewState | undefined) => ReviewState | undefined) => void;
-  onTabDeleted: () => void;
+  onRetryLoadDraft: () => void;
+  onResumeDraft: () => void;
+  onDiscardDraft: () => void;
+  onRetrySyncDraft: () => void;
+  onPrepareTabRemoval: () => Promise<void>;
+  onFinalizeTabRemoval: () => Promise<void>;
   onTabCreated: (tab: Tab) => void;
   /** Material enviado de outra tela (Início ou Pontos fracos) para gerar assim que a aba abrir. */
   autoDraft?: AutoDraft;
   onAutoDraftStatus: (draft: GenerationDraft, status: AutoDraft["status"] | "done") => void;
 }) {
+  const { review, recoverableDraft, loadState, syncStatus, hasPendingHistory, generationBlocked } = draftSnapshot;
   const [editing, setEditing] = useState(false);
   const [promptOpen, setPromptOpen] = useState(false);
   const { data: anki } = useAnkiStatus();
@@ -113,7 +127,11 @@ export function TabWorkspace({
         current?.plan === submitted.plan
           ? {
               ...current,
-              reviewer: { status: "error", label: reviewer ? describeModel(reviewer) : "", error: error.message },
+              reviewer: {
+                status: "error",
+                label: reviewer ? describeModel(reviewer) : (current.reviewer?.label ?? ""),
+                error: error.message,
+              },
             }
           : current,
       ),
@@ -187,13 +205,20 @@ export function TabWorkspace({
     },
   });
 
-  // Material que veio da tela Início ou de Pontos fracos: gera assim que a aba abre.
+  // Material que veio da tela Início ou de Pontos fracos: gera só quando a leitura do rascunho liberar a aba.
   const { mutate: startGeneration, isPending: generationPending } = generate;
   useEffect(() => {
-    if (autoDraft?.status !== "queued" || generationPending || startedDraft.current === autoDraft.draft) return;
+    if (
+      generationBlocked ||
+      autoDraft?.status !== "queued" ||
+      generationPending ||
+      startedDraft.current === autoDraft.draft
+    ) {
+      return;
+    }
     startedDraft.current = autoDraft.draft;
     startGeneration({ draft: autoDraft.draft, automatic: true });
-  }, [autoDraft, generationPending, startGeneration]);
+  }, [autoDraft, generationBlocked, generationPending, startGeneration]);
 
   const isGenerating = generationPending || autoDraft?.status === "running";
 
@@ -255,11 +280,16 @@ export function TabWorkspace({
               <DropdownMenuItem
                 variant="destructive"
                 onClick={async () => {
+                  if (hasPendingHistory) {
+                    toast.warning("Salve o histórico pendente desta aba antes de excluí-la.");
+                    return;
+                  }
                   if (!window.confirm(`Excluir a aba "${tab.name}"? Os cards já enviados ao Anki continuam lá.`))
                     return;
+                  await onPrepareTabRemoval();
                   await deleteTab.mutateAsync(tab.id);
+                  await onFinalizeTabRemoval();
                   toast.success("Aba excluída.");
-                  onTabDeleted();
                 }}
               >
                 <Trash2Icon /> Excluir aba
@@ -271,6 +301,39 @@ export function TabWorkspace({
 
       <RefineBanner tab={tab} />
 
+      {!review && (
+        <ReviewDraftControls
+          review={review}
+          recoverableDraft={recoverableDraft}
+          loadState={loadState}
+          syncStatus={syncStatus}
+          hasPendingHistory={hasPendingHistory}
+          onRetryLoad={onRetryLoadDraft}
+          onResume={onResumeDraft}
+          onDiscard={onDiscardDraft}
+          onRetrySync={onRetrySyncDraft}
+        />
+      )}
+
+      {autoDraft?.status === "paused" && (
+        <div
+          data-testid="deferred-auto-draft"
+          className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm"
+        >
+          <p className="flex-1">
+            O material de “{autoDraft.draft.sourceLabel || "captura rápida"}” ficou aguardando para não substituir a
+            revisão retomada.
+          </p>
+          <Button
+            variant="outline"
+            disabled={isGenerating || generationBlocked}
+            onClick={() => startGeneration({ draft: autoDraft.draft, automatic: true })}
+          >
+            Gerar cards deste material
+          </Button>
+        </div>
+      )}
+
       {autoDraft?.status === "failed" && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
           <p className="flex-1">
@@ -278,7 +341,7 @@ export function TabWorkspace({
           </p>
           <Button
             variant="outline"
-            disabled={isGenerating}
+            disabled={isGenerating || generationBlocked}
             onClick={() => startGeneration({ draft: autoDraft.draft, automatic: true })}
           >
             Tentar gerar novamente
@@ -286,19 +349,46 @@ export function TabWorkspace({
         </div>
       )}
 
-      <MaterialInput
-        key={tab.id}
-        tab={tab}
-        isGenerating={isGenerating}
-        onGenerate={(draft) => startGeneration({ draft })}
-      />
+      <fieldset
+        disabled={generationBlocked}
+        aria-busy={loadState.status === "loading" || undefined}
+        className={cn("m-0 min-w-0 border-0 p-0", generationBlocked && "opacity-60")}
+        data-testid="generation-gate"
+      >
+        <MaterialInput
+          key={tab.id}
+          tab={tab}
+          isGenerating={isGenerating}
+          onGenerate={(draft) => {
+            if (generationBlocked) return;
+            startGeneration({ draft });
+          }}
+        />
+      </fieldset>
 
       {review && (
-        <section id="review" className="scroll-mt-20">
+        <section id="review" className="grid gap-3 scroll-mt-20">
+          <ReviewDraftControls
+            review={review}
+            recoverableDraft={recoverableDraft}
+            loadState={loadState}
+            syncStatus={syncStatus}
+            hasPendingHistory={hasPendingHistory}
+            onRetryLoad={onRetryLoadDraft}
+            onResume={onResumeDraft}
+            onDiscard={onDiscardDraft}
+            onRetrySync={onRetrySyncDraft}
+          />
           <PlanReview
             tab={tab}
             review={review}
             onChange={(updater) => onReviewChange((current) => (current ? updater(current) : current))}
+            onRunReview={
+              review.items.some((item) => item.status === "pending") && (Boolean(reviewer) || Boolean(review.reviewer))
+                ? () => runReview.mutate(review)
+                : undefined
+            }
+            reviewerLabel={reviewer ? describeModel(reviewer) : undefined}
           />
         </section>
       )}

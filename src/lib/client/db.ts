@@ -3,13 +3,14 @@
 import { type DBSchema, type IDBPDatabase, openDB } from "idb";
 import { createDefaultTabs } from "@/lib/default-tabs";
 import { appConfigSchema } from "@/lib/schemas/api";
+import { type ReviewDraft, reviewDraftSchema } from "@/lib/schemas/review-draft";
 import type { FeedbackEvent, HistoryEntry } from "@/lib/schemas/storage";
 import type { Tab } from "@/lib/schemas/tab";
 import type { ContextEntry } from "@/lib/shared/context-search";
 
 /**
  * Onde ficam os dados da pessoa: abas, biblioteca de contexto, histórico,
- * sinais de revisão, vocabulário e conquistas.
+ * sinais de revisão, rascunhos da revisão, vocabulário e conquistas.
  *
  * - Rodando no PC (executar.bat): no próprio PC, em data/estudio. Assim o PC e o
  *   celular (Wi-Fi ou link de fora de casa) veem exatamente os mesmos dados.
@@ -23,26 +24,31 @@ interface StudioDB extends DBSchema {
   contexts: { key: string; value: ContextEntry; indexes: { byTab: string; byFingerprint: string } };
   history: { key: string; value: HistoryEntry; indexes: { byCreatedAt: string } };
   feedback: { key: string; value: FeedbackEvent; indexes: { byTab: string } };
+  reviewDrafts: { key: string; value: ReviewDraft };
   kv: { key: string; value: unknown };
 }
 
-type StoreName = "tabs" | "contexts" | "history" | "feedback" | "kv";
+type StoreName = "tabs" | "contexts" | "history" | "feedback" | "reviewDrafts" | "kv";
 type RecordStoreName = Exclude<StoreName, "kv">;
 
 let dbPromise: Promise<IDBPDatabase<StudioDB>> | undefined;
 
 export function getDb() {
-  dbPromise ??= openDB<StudioDB>("anki-studio", 1, {
-    upgrade(db) {
-      db.createObjectStore("tabs", { keyPath: "id" });
-      const contexts = db.createObjectStore("contexts", { keyPath: "id" });
-      contexts.createIndex("byTab", "tabId");
-      contexts.createIndex("byFingerprint", "fingerprint", { unique: false });
-      const history = db.createObjectStore("history", { keyPath: "id" });
-      history.createIndex("byCreatedAt", "createdAt");
-      const feedback = db.createObjectStore("feedback", { keyPath: "id" });
-      feedback.createIndex("byTab", "tabId");
-      db.createObjectStore("kv");
+  dbPromise ??= openDB<StudioDB>("anki-studio", 2, {
+    // Cada bloco só roda para quem ainda não passou por aquela versão (0 = banco novo).
+    upgrade(db, oldVersion) {
+      if (oldVersion < 1) {
+        db.createObjectStore("tabs", { keyPath: "id" });
+        const contexts = db.createObjectStore("contexts", { keyPath: "id" });
+        contexts.createIndex("byTab", "tabId");
+        contexts.createIndex("byFingerprint", "fingerprint", { unique: false });
+        const history = db.createObjectStore("history", { keyPath: "id" });
+        history.createIndex("byCreatedAt", "createdAt");
+        const feedback = db.createObjectStore("feedback", { keyPath: "id" });
+        feedback.createIndex("byTab", "tabId");
+        db.createObjectStore("kv");
+      }
+      if (oldVersion < 2) db.createObjectStore("reviewDrafts", { keyPath: "id" });
     },
   }).catch((error) => {
     dbPromise = undefined;
@@ -114,6 +120,8 @@ const serverBackend: Backend = {
 };
 
 let backendPromise: Promise<Backend> | undefined;
+/** Abas excluídas nesta página: um salvamento atrasado não pode recriar o rascunho delas. */
+const removedTabs = new Set<string>();
 
 /** Só fixa o modo de armazenamento após confirmar a configuração e concluir a migração. */
 function backend(): Promise<Backend> {
@@ -138,6 +146,7 @@ function backend(): Promise<Backend> {
 export function resetDbConnection(useLocal = true) {
   dbPromise = undefined;
   backendPromise = useLocal ? Promise.resolve(localBackend) : undefined;
+  removedTabs.clear();
 }
 
 export function isSharedStorage(): Promise<boolean> {
@@ -154,10 +163,14 @@ async function bringLocalDataToPc() {
   if (typeof indexedDB === "undefined") return; // navegador sem IndexedDB: nada para trazer
   const db = await getDb();
   if (await db.get("kv", MIGRATED_KEY)) return;
-  for (const store of ["tabs", "contexts", "history", "feedback"] as const) {
-    const values = await db.getAll(store);
-    for (let i = 0; i < values.length; i += 2_000) {
-      await storeOp({ op: "mergeMany", store, values: values.slice(i, i + 2_000) });
+  for (const store of ["tabs", "contexts", "history", "feedback", "reviewDrafts"] as const) {
+    let values: unknown[] = await db.getAll(store);
+    // Um rascunho ilegível fica só neste navegador, sem travar a migração do resto.
+    if (store === "reviewDrafts") values = values.filter((value) => reviewDraftSchema.safeParse(value).success);
+    // Rascunhos carregam o material inteiro: vão um por vez para o pedido não ficar grande demais.
+    const batch = store === "reviewDrafts" ? 1 : 2_000;
+    for (let i = 0; i < values.length; i += batch) {
+      await storeOp({ op: "mergeMany", store, values: values.slice(i, i + batch) });
     }
   }
   // Valores soltos: junta vocabulário e conquistas; o resto só entra se o PC ainda não tiver.
@@ -197,16 +210,43 @@ export async function listTabs(): Promise<Tab[]> {
 
 export async function saveTab(tab: Tab) {
   await (await backend()).put("tabs", tab);
+  removedTabs.delete(tab.id); // a aba voltou (ex.: backup importado)
 }
 
 export async function deleteTab(id: string) {
-  const store = await backend();
-  await store.delete("tabs", id);
-  await store.deleteWhere("feedback", "tabId", id);
+  removedTabs.add(id);
+  try {
+    const store = await backend();
+    // O rascunho sai primeiro: se algo falhar no meio, não sobra rascunho sem aba.
+    await store.delete("reviewDrafts", id);
+    await store.delete("tabs", id);
+    await store.deleteWhere("feedback", "tabId", id);
+  } catch (error) {
+    removedTabs.delete(id);
+    throw error;
+  }
 }
 
 export async function saveTabOrder(ids: string[]) {
   await (await backend()).put("kv", ids, "tabOrder");
+}
+
+// ---------- rascunhos da revisão (um por aba; o id é o da aba) ----------
+
+export async function getReviewDraft(tabId: string): Promise<ReviewDraft | undefined> {
+  const saved = await (await backend()).get<unknown>("reviewDrafts", tabId);
+  return saved === undefined ? undefined : reviewDraftSchema.parse(saved);
+}
+
+export async function saveReviewDraft(draft: ReviewDraft): Promise<void> {
+  const value = reviewDraftSchema.parse(draft);
+  const store = await backend();
+  if (removedTabs.has(value.id)) return;
+  await store.put("reviewDrafts", value);
+}
+
+export async function deleteReviewDraft(tabId: string): Promise<void> {
+  await (await backend()).delete("reviewDrafts", tabId);
 }
 
 // ---------- biblioteca de contexto ----------

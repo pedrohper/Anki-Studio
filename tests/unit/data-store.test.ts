@@ -4,8 +4,12 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { POST as store } from "@/app/api/store/route";
 import { createDefaultTabs } from "@/lib/default-tabs";
+import { createReview } from "@/lib/review";
+import { studyPlanSchema } from "@/lib/schemas/card";
+import type { ReviewDraft } from "@/lib/schemas/review-draft";
 import type { FeedbackEvent, HistoryEntry } from "@/lib/schemas/storage";
 import { resetDataStoreCache, runStoreOp } from "@/lib/server/data-store";
+import { plan } from "../e2e/mocks";
 
 const tabs = createDefaultTabs();
 const history = (id: string, front = "Pergunta"): HistoryEntry => ({
@@ -58,6 +62,56 @@ describe("dados guardados no PC", () => {
     });
     expect(added).toBe(1);
     expect(await runStoreOp({ op: "get", store: "history", key: "1" })).toEqual(history("1", "do PC"));
+  });
+
+  it("valida e persiste um rascunho por aba no JSON compartilhado", async () => {
+    const review = createReview(studyPlanSchema.parse(plan), {
+      sourceLabel: "Aula",
+      mode: "material",
+      words: [],
+      fallbackDeck: "",
+    });
+    const first = review.items[0]!;
+    const draft: ReviewDraft = {
+      id: "estudo-geral",
+      version: 1,
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      review: {
+        ...review,
+        items: [
+          { ...first, card: { ...first.card, front: "", back: "  verso em edição\n" } },
+          ...review.items.slice(1),
+        ],
+      },
+    };
+    const other = { ...draft, id: "ingles-i1" };
+    const call = (body: Record<string, unknown>) =>
+      store(
+        new Request("http://localhost/api/store", {
+          method: "POST",
+          body: JSON.stringify({ store: "reviewDrafts", ...body }),
+        }),
+      );
+    const get = async (key: string) => {
+      const response = await call({ op: "get", key });
+      expect(response.status).toBe(200);
+      return (await response.json()).result;
+    };
+
+    expect((await call({ op: "put", value: draft })).status).toBe(200);
+    expect((await call({ op: "put", value: { ...draft, version: 2 } })).status).toBe(400);
+    expect((await call({ op: "putMany", values: [other, { ...draft, review: {} }] })).status).toBe(400);
+    expect(await get(other.id)).toBeNull();
+    expect((await call({ op: "put", value: other })).status).toBe(200);
+
+    const file = path.join(dir, "estudio", "reviewDrafts.json");
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ [draft.id]: draft, [other.id]: other });
+    resetDataStoreCache();
+    expect(await get(draft.id)).toEqual(draft);
+    expect((await call({ op: "delete", key: draft.id })).status).toBe(200);
+    resetDataStoreCache();
+    expect(await get(draft.id)).toBeNull();
+    expect(await get(other.id)).toEqual(other);
   });
 
   it("apaga os sinais de revisão de uma aba", async () => {
