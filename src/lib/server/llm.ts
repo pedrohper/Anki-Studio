@@ -219,7 +219,6 @@ export const completeJson: CompleteJson = async ({
       `[llm] ${llm.provider}/${llm.model} respondeu fora do schema (tentativa ${attempt}):`,
       result.error.issues.slice(0, 5).map((issue) => `${issue.path.join(".")}: ${issue.code}`),
     );
-    if (process.env.DEBUG_LLM === "1") console.warn("[llm:debug]", JSON.stringify(parsed).slice(0, 600));
   }
   throw badOutput();
 };

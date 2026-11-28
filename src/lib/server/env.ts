@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { type ProviderId, providerIdSchema } from "@/lib/llm/providers";
+import { isPrivateMode } from "./deployment";
 
 const booleanFlag = z
   .enum(["true", "false", "1", "0", ""])
@@ -22,12 +23,12 @@ const envSchema = z.object({
   /** Provedor e modelo padrão sugeridos a quem ainda não escolheu. */
   LLM_DEFAULT_PROVIDER: providerIdSchema.default("deepseek"),
   LLM_DEFAULT_MODEL: z.string().trim().default(""),
-  /** Só ligue quando rodar localmente: permite usar as chaves do .env sem header. */
+  /** Só no modo private: permite usar as chaves do .env sem header. */
   ALLOW_SERVER_KEY: booleanFlag,
-  /** Só ligue quando rodar localmente: libera o Ollama do próprio PC. */
+  /** Só no modo private: libera o Ollama do próprio PC. */
   OLLAMA_ENABLED: booleanFlag,
   OLLAMA_BASE_URL: z.url().default("http://127.0.0.1:11434/v1"),
-  /** Só ligue quando rodar localmente: a API repassa chamadas ao AnkiConnect. */
+  /** Só no modo private: a API repassa chamadas (permitidas) ao AnkiConnect. */
   ANKI_PROXY_ENABLED: booleanFlag,
   ANKI_CONNECT_URL: z.url().default("http://127.0.0.1:8765"),
   /** Voz do Edge usada quando o pedido não diz qual. */
@@ -40,8 +41,17 @@ export type Env = z.infer<typeof envSchema>;
 
 let cached: Env | undefined;
 
+/**
+ * Fora do modo private (public ou valor inválido) as flags de uso local são
+ * ignoradas: nada de chaves do servidor, Ollama ou proxy do Anki.
+ */
 export function getEnv(): Env {
-  cached ??= envSchema.parse(process.env);
+  if (!cached) {
+    const parsed = envSchema.parse(process.env);
+    cached = isPrivateMode()
+      ? parsed
+      : { ...parsed, ALLOW_SERVER_KEY: false, OLLAMA_ENABLED: false, ANKI_PROXY_ENABLED: false };
+  }
   return cached;
 }
 

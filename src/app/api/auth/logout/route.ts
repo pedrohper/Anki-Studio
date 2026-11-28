@@ -1,8 +1,20 @@
 import { NextResponse } from "next/server";
-import { AUTH_COOKIE } from "@/lib/server/auth";
+import { errorResponse } from "@/lib/server/errors";
+import { assertSameOrigin, requirePrivateMode } from "@/lib/server/guard";
+import { clearSessionCookie, revokeRequestSession } from "@/lib/server/session-cookie";
 
-export function POST() {
-  const response = NextResponse.json({ ok: true });
-  response.cookies.set(AUTH_COOKIE, "", { path: "/", maxAge: 0 });
-  return response;
+export const dynamic = "force-dynamic";
+
+/** Sai deste aparelho: revoga a sessão no servidor e apaga o cookie. */
+export function POST(request: Request) {
+  try {
+    requirePrivateMode();
+    assertSameOrigin(request);
+    revokeRequestSession(request);
+    const response = NextResponse.json({ ok: true }, { headers: { "cache-control": "no-store" } });
+    clearSessionCookie(response);
+    return response;
+  } catch (error) {
+    return errorResponse(error);
+  }
 }

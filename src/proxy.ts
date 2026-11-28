@@ -1,40 +1,110 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { authSecret } from "@/lib/server/access-store";
-import { AUTH_COOKIE, isPublicPath, isValidSession } from "@/lib/server/auth";
+import { accessState } from "@/lib/server/access-store";
+import { AUTH_COOKIE, isPublicPath } from "@/lib/server/auth";
+import { deploymentHealth, isAllowedOrigin } from "@/lib/server/deployment";
+import { validateSession } from "@/lib/server/session-store";
 
 /**
- * Proteção por PIN (o Next 16 chama o antigo middleware de "proxy").
- * Só entra em ação depois que você cria um PIN nas Configurações: aí nenhuma
- * página ou rota da API responde sem o cookie de sessão. Isso impede que alguém
- * com o link de fora de casa gaste as suas chaves de IA ou mexa no seu Anki.
+ * Portão de entrada (o Next 16 chama o antigo middleware de "proxy").
+ *
+ * - public (padrão): o site de estudo abre para todos (BYOK + IndexedDB) e as
+ *   rotas de uso local respondem 404 em qualquer método.
+ * - private: tudo exige uma sessão válida, criada com o PIN provisionado no
+ *   host. Sem PIN, com acesso.json ilegível ou com configuração inválida, fecha (503).
+ * - Qualquer outro ANKI_STUDIO_MODE: fecha tudo (503).
  */
-export async function proxy(request: NextRequest) {
-  const secret = authSecret();
-  if (!secret) return NextResponse.next();
 
-  const { pathname, search } = request.nextUrl;
-  if (isPublicPath(pathname)) return NextResponse.next();
-  if (await isValidSession(request.cookies.get(AUTH_COOKIE)?.value, secret)) return NextResponse.next();
+/** Rotas que não existem no modo public (incluindo DELETE e qualquer outro método). */
+const PRIVATE_ONLY_API = /^\/api\/(access|anki|network|reminder|store|auth)(\/|$)/;
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+/** Teto de corpo antes de chegar às rotas (cada rota ainda aplica o seu). */
+const MAX_BODY_BYTES = 48 * 1024 * 1024;
 
-  if (pathname.startsWith("/api/")) {
-    return NextResponse.json(
-      { error: { message: "Digite o PIN do Anki Studio para continuar.", code: "unauthorized" } },
-      { status: 401 },
-    );
-  }
-  const back = pathname === "/" && !search ? "" : `?voltar=${encodeURIComponent(pathname + search)}`;
-  return NextResponse.redirect(new URL(`/entrar${back}`, publicOrigin(request)), 307);
+const noStore = { "cache-control": "no-store" };
+
+function apiError(status: number, message: string, code: string) {
+  return NextResponse.json({ error: { message, code } }, { status, headers: noStore });
 }
 
-/**
- * Origem que o navegador está usando: localhost, o IP do Wi-Fi ou o link https
- * de fora de casa (que chega aqui como http, com x-forwarded-proto/host).
- */
-function publicOrigin(request: NextRequest): string {
-  const proto =
-    request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || request.nextUrl.protocol.replace(":", "");
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? request.nextUrl.host;
-  return `${proto}://${host}`;
+function unavailable(pathname: string, code: string) {
+  if (pathname.startsWith("/api/")) return apiError(503, "Servidor indisponível no momento.", code);
+  return new NextResponse("Anki Studio indisponível: confira a configuração do servidor.", {
+    status: 503,
+    headers: { "content-type": "text/plain; charset=utf-8", ...noStore },
+  });
+}
+
+/** Health público mínimo: só diz se o servidor está apto a atender. */
+function health(ok: boolean) {
+  return NextResponse.json({ status: ok ? "ok" : "unavailable" }, { status: ok ? 200 : 503, headers: noStore });
+}
+
+/** Redirecionamento relativo: não depende de Host nem de headers encaminhados. */
+function redirectToLogin(pathname: string, search: string) {
+  const back = pathname === "/" && !search ? "" : `?voltar=${encodeURIComponent(pathname + search)}`;
+  return new NextResponse(null, { status: 307, headers: { location: `/entrar${back}`, ...noStore } });
+}
+
+function bodyTooLarge(request: NextRequest): boolean {
+  const declared = request.headers.get("content-length");
+  return Boolean(declared && /^\d+$/.test(declared) && Number(declared) > MAX_BODY_BYTES);
+}
+
+export async function proxy(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+  const isApi = pathname.startsWith("/api/");
+  const deployment = deploymentHealth();
+
+  if (!deployment.ok) {
+    if (/^\/api\/health\/?$/.test(pathname)) return health(false);
+    return unavailable(pathname, "misconfigured");
+  }
+
+  if (isApi && bodyTooLarge(request)) return apiError(413, "O pedido é grande demais.", "payload_too_large");
+
+  if (deployment.mode === "public") {
+    if (PRIVATE_ONLY_API.test(pathname)) return apiError(404, "Recurso indisponível neste servidor.", "not_available");
+    return NextResponse.next();
+  }
+
+  // ---------- private ----------
+  const access = accessState();
+  if (/^\/api\/health\/?$/.test(pathname)) return health(access.status === "ok");
+
+  // Mutações na API só da origem canônica (ou do túnel ativo): bloqueia CSRF sem depender de Host.
+  if (isApi && !SAFE_METHODS.has(request.method) && !isAllowedOrigin(request)) {
+    return apiError(403, "Pedido recusado: origem não permitida.", "bad_origin");
+  }
+
+  if (isPublicPath(pathname)) {
+    if (isApi && access.status !== "ok") {
+      return apiError(
+        503,
+        access.status === "missing"
+          ? "O PIN ainda não foi configurado no servidor."
+          : "Servidor indisponível no momento.",
+        access.status === "missing" ? "not_provisioned" : "access_unavailable",
+      );
+    }
+    return NextResponse.next();
+  }
+
+  if (access.status === "error") return unavailable(pathname, "access_unavailable");
+  if (access.status === "missing") {
+    if (isApi) return apiError(503, "O PIN ainda não foi configurado no servidor.", "not_provisioned");
+    return redirectToLogin(pathname, search);
+  }
+
+  let valid = false;
+  try {
+    valid = validateSession(request.cookies.get(AUTH_COOKIE)?.value);
+  } catch {
+    return unavailable(pathname, "access_unavailable");
+  }
+  if (valid) return NextResponse.next();
+
+  if (isApi) return apiError(401, "Digite o PIN do Anki Studio para continuar.", "unauthorized");
+  return redirectToLogin(pathname, search);
 }
 
 export const config = {

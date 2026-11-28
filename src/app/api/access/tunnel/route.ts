@@ -1,26 +1,23 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { pinIsSet } from "@/lib/server/access-store";
-import { ApiError, errorResponse, readJson } from "@/lib/server/errors";
-import { portFromRequest } from "@/lib/server/network";
+import { errorResponse, readJson } from "@/lib/server/errors";
+import { requireSession } from "@/lib/server/guard";
 import { startTunnel, stopTunnel } from "@/lib/server/tunnel";
 
 export const dynamic = "force-dynamic";
 
+/** Porta local deste servidor (nunca deduzida do Host da requisição). */
+const localPort = () => process.env.PORT ?? "3000";
+
 const bodySchema = z.object({ on: z.boolean() });
 
-/** Liga ou desliga o link https de fora de casa. Ligar exige um PIN criado. */
+/** Liga ou desliga o link https de fora de casa (modo private, com sessão). */
 export async function POST(request: Request) {
   try {
-    if (process.env.VERCEL) throw new ApiError(404, "Isto só funciona com o app rodando no seu PC.", "not_available");
-    const { on } = await readJson(request, bodySchema);
+    requireSession(request);
+    const { on } = await readJson(request, bodySchema, { maxBytes: 1_024 });
     if (!on) return NextResponse.json({ tunnel: await stopTunnel() });
-    if (!pinIsSet()) {
-      throw new ApiError(400, "Crie um PIN antes de ligar o acesso fora de casa.", "pin_required");
-    }
-    // O túnel aponta para a porta local deste servidor (não para o host do link).
-    const port = process.env.PORT ?? portFromRequest(request);
-    return NextResponse.json({ tunnel: await startTunnel(port) });
+    return NextResponse.json({ tunnel: await startTunnel(localPort()) });
   } catch (error) {
     return errorResponse(error);
   }
