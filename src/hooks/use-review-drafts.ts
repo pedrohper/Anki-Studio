@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import { deleteReviewDraft, getReviewDraft, saveReviewDraft } from "@/lib/client/db";
 import type { ReviewState } from "@/lib/review";
-import { type ReviewDraft, recoverReviewDraft, reviewDraftSchema } from "@/lib/schemas/review-draft";
+import { type ReviewDraft, recoverReviewDraft } from "@/lib/schemas/review-draft";
 import { nowIso } from "@/lib/shared/id";
 
 export type DraftLoadState = { status: "loading" } | { status: "ready" } | { status: "error"; message: string };
@@ -29,6 +29,7 @@ type QueuedMutation = { kind: "save"; draft: ReviewDraft; seq: number } | { kind
 interface TabQueue {
   running: QueuedMutation | null;
   runningPromise: Promise<void> | null;
+  saveTimer: ReturnType<typeof setTimeout> | null;
   next: QueuedMutation | null;
   failed: QueuedMutation | null;
   latestSeq: number;
@@ -39,6 +40,13 @@ interface TabQueue {
 
 const DEFAULT_LOAD_STATE: DraftLoadState = { status: "loading" };
 const DEFAULT_SYNC_STATUS: DraftSyncStatus = { state: "idle" };
+const SAVE_DELAY_MS = 250;
+
+function clearSaveTimer(queue: TabQueue) {
+  if (queue.saveTimer === null) return;
+  clearTimeout(queue.saveTimer);
+  queue.saveTimer = null;
+}
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
@@ -65,6 +73,7 @@ export function useReviewDrafts() {
       queue = {
         running: null,
         runningPromise: null,
+        saveTimer: null,
         next: null,
         failed: null,
         latestSeq: 0,
@@ -88,7 +97,7 @@ export function useReviewDrafts() {
   const pumpQueue = useCallback(
     (tabId: string) => {
       const queue = getQueue(tabId);
-      if (queue.removed || queue.running !== null || queue.next === null) return;
+      if (queue.removed || queue.running !== null || queue.next === null || queue.saveTimer !== null) return;
 
       const op = queue.next;
       queue.next = null;
@@ -139,7 +148,7 @@ export function useReviewDrafts() {
   );
 
   const enqueueSave = useCallback(
-    (tabId: string, review: ReviewState) => {
+    (tabId: string, review: ReviewState, immediately: boolean) => {
       const queue = getQueue(tabId);
       if (queue.removed) return;
       const seq = ++queue.latestSeq;
@@ -152,7 +161,15 @@ export function useReviewDrafts() {
       queue.next = { kind: "save", draft, seq };
       queue.failed = null;
       setTabSyncStatus(tabId, { state: "saving" });
-      pumpQueue(tabId);
+      clearSaveTimer(queue);
+      if (immediately) {
+        pumpQueue(tabId);
+        return;
+      }
+      queue.saveTimer = setTimeout(() => {
+        queue.saveTimer = null;
+        pumpQueue(tabId);
+      }, SAVE_DELAY_MS);
     },
     [getQueue, pumpQueue, setTabSyncStatus],
   );
@@ -169,7 +186,7 @@ export function useReviewDrafts() {
       setTabLoadState(tabId, { status: "loading" });
 
       void getReviewDraft(tabId)
-        .then((raw: ReviewDraft | undefined) => {
+        .then((raw) => {
           if (queue.removed || queue.loadSeq !== seq) return;
           if (raw === undefined) {
             queue.loadPhase = "ready";
@@ -178,11 +195,10 @@ export function useReviewDrafts() {
             setTabLoadState(tabId, { status: "ready" });
             return;
           }
-          const parsed = reviewDraftSchema.parse(raw);
-          if (parsed.id !== tabId) {
+          if (raw.id !== tabId) {
             throw new Error("O rascunho retornado pertence a outra aba.");
           }
-          const recovered = recoverReviewDraft(parsed);
+          const recovered = recoverReviewDraft(raw);
           // Não ressuscita snapshot se a aba já assumiu revisão ou descartou enquanto carregava.
           if (reviewsRef.current[tabId] !== undefined || queue.latestSeq > 0) {
             queue.loadPhase = "ready";
@@ -237,7 +253,8 @@ export function useReviewDrafts() {
           recoverableRef.current = { ...recoverableRef.current, [tabId]: undefined };
           setRecoverableDrafts(recoverableRef.current);
         }
-        enqueueSave(tabId, next);
+        const immediately = previous?.plan !== next.plan || previous.pendingDeliveries !== next.pendingDeliveries;
+        enqueueSave(tabId, next, immediately);
       }
     },
     [enqueueSave, getQueue],
@@ -264,29 +281,19 @@ export function useReviewDrafts() {
   const discardDraft = useCallback(
     (tabId: string): boolean => {
       const queue = getQueue(tabId);
-      if (queue.removed) return false;
-
-      const activePending = reviewsRef.current[tabId]?.pendingDeliveries.length ?? 0;
-      const savedPending = recoverableRef.current[tabId]?.review.pendingDeliveries.length ?? 0;
-      if (activePending > 0 || savedPending > 0) {
-        return false;
-      }
+      const draft = recoverableRef.current[tabId];
+      if (queue.removed || !draft || draft.review.pendingDeliveries.length > 0) return false;
 
       // Invalida qualquer leitura atrasada e limpa os snapshots antes de enfileirar a exclusão.
       queue.loadSeq++;
       queue.loadPhase = "ready";
       setTabLoadState(tabId, { status: "ready" });
 
-      if (reviewsRef.current[tabId] !== undefined) {
-        reviewsRef.current = { ...reviewsRef.current, [tabId]: undefined };
-        setReviews(reviewsRef.current);
-      }
-      if (recoverableRef.current[tabId] !== undefined) {
-        recoverableRef.current = { ...recoverableRef.current, [tabId]: undefined };
-        setRecoverableDrafts(recoverableRef.current);
-      }
+      recoverableRef.current = { ...recoverableRef.current, [tabId]: undefined };
+      setRecoverableDrafts(recoverableRef.current);
 
       const seq = ++queue.latestSeq;
+      clearSaveTimer(queue);
       queue.next = { kind: "delete", seq };
       queue.failed = null;
       setTabSyncStatus(tabId, { state: "deleting" });
@@ -325,19 +332,18 @@ export function useReviewDrafts() {
   const prepareTabRemoval = useCallback(
     async (tabId: string) => {
       const queue = getQueue(tabId);
-      queue.next = null;
-      queue.failed = null;
-      if (queue.runningPromise) {
-        await queue.runningPromise.catch(() => undefined);
-      }
+      clearSaveTimer(queue);
+      pumpQueue(tabId);
+      while (queue.runningPromise) await queue.runningPromise;
     },
-    [getQueue],
+    [getQueue, pumpQueue],
   );
 
   const finalizeTabRemoval = useCallback(
-    async (tabId: string) => {
+    (tabId: string) => {
       const queue = getQueue(tabId);
       queue.removed = true;
+      clearSaveTimer(queue);
       queue.loadSeq++;
       queue.latestSeq++;
       queue.next = null;
@@ -367,8 +373,6 @@ export function useReviewDrafts() {
         delete copy[tabId];
         return copy;
       });
-
-      await deleteReviewDraft(tabId).catch(() => undefined);
     },
     [getQueue],
   );

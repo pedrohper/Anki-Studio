@@ -309,8 +309,8 @@ export function Studio() {
               }}
               onRetrySyncDraft={() => drafts.retrySync(activeTab.id)}
               onPrepareTabRemoval={() => drafts.prepareTabRemoval(activeTab.id)}
-              onFinalizeTabRemoval={async () => {
-                await drafts.finalizeTabRemoval(activeTab.id);
+              onFinalizeTabRemoval={() => {
+                drafts.finalizeTabRemoval(activeTab.id);
                 selectTab(HOME);
               }}
               onTabCreated={(tab: Tab) => selectTab(tab.id)}

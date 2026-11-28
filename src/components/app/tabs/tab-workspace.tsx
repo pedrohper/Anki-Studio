@@ -82,7 +82,7 @@ export function TabWorkspace({
   onDiscardDraft: () => void;
   onRetrySyncDraft: () => void;
   onPrepareTabRemoval: () => Promise<void>;
-  onFinalizeTabRemoval: () => Promise<void>;
+  onFinalizeTabRemoval: () => void;
   onTabCreated: (tab: Tab) => void;
   /** Material enviado de outra tela (Início ou Pontos fracos) para gerar assim que a aba abrir. */
   autoDraft?: AutoDraft;
@@ -286,10 +286,14 @@ export function TabWorkspace({
                   }
                   if (!window.confirm(`Excluir a aba "${tab.name}"? Os cards já enviados ao Anki continuam lá.`))
                     return;
-                  await onPrepareTabRemoval();
-                  await deleteTab.mutateAsync(tab.id);
-                  await onFinalizeTabRemoval();
-                  toast.success("Aba excluída.");
+                  try {
+                    await onPrepareTabRemoval();
+                    await deleteTab.mutateAsync(tab.id);
+                    onFinalizeTabRemoval();
+                    toast.success("Aba excluída.");
+                  } catch (error) {
+                    toast.error(error instanceof Error ? error.message : "Não consegui excluir a aba.");
+                  }
                 }}
               >
                 <Trash2Icon /> Excluir aba

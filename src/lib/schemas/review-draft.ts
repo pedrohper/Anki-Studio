@@ -57,7 +57,7 @@ export const reviewStateSchema = z.object({
 export const reviewDraftSchema = z.object({
   id: z.string().min(1),
   version: z.literal(1),
-  updatedAt: z.string().min(1),
+  updatedAt: z.iso.datetime({ offset: true }),
   review: reviewStateSchema,
 });
 

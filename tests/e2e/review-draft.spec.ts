@@ -64,6 +64,31 @@ test("recupera a edição incompleta na aba certa e permite descartar o rascunho
   expect(actions.filter((action) => deliveryActions.includes(action))).toEqual([]);
 });
 
+test("permite tentar novamente quando salvar o rascunho falha", async ({ page }) => {
+  const { generateBodies } = await mockBackend(page);
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;
+    let failNextDraft = true;
+    IDBObjectStore.prototype.put = function (value: unknown, key?: IDBValidKey) {
+      if (this.name === "reviewDrafts" && failNextDraft) {
+        failNextDraft = false;
+        throw new DOMException("O armazenamento está cheio.", "QuotaExceededError");
+      }
+      return key === undefined ? put.call(this, value) : put.call(this, value, key);
+    };
+  });
+
+  await generateReview(page);
+  await expect(page.getByText("Não consegui salvar o rascunho", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Tentar salvar rascunho" }).click();
+  await expect(page.getByText("Rascunho salvo", { exact: true })).toBeVisible();
+
+  await page.reload();
+  await page.getByRole("button", { name: "Continuar revisão" }).click();
+  await expect(page.getByTestId("card-item")).toHaveCount(3);
+  expect(generateBodies).toHaveLength(1);
+});
+
 test("recupera o revisor interrompido e só roda a IA após nova tentativa explícita", async ({ page }) => {
   const { generateBodies, actions } = await mockBackend(page, {
     settings: { reviewer: { provider: "groq", model: "" }, rememberKey: true, providerKeys: { groq: "gsk-teste" } },

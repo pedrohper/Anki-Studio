@@ -187,24 +187,6 @@ export function ReviewDraftControls({
             <span className="font-medium text-destructive">Falha ao salvar rascunho</span>
           )}
         </output>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {hasPendingHistory && (
-            <span className="text-amber-700 dark:text-amber-400" data-testid="draft-pending-history-warning">
-              Salve o histórico pendente antes de descartar
-            </span>
-          )}
-          <Button
-            size="xs"
-            variant="ghost"
-            onClick={onDiscard}
-            disabled={hasPendingHistory || syncStatus.state === "deleting"}
-            title={hasPendingHistory ? "Use “Tentar salvar histórico” antes de descartar o rascunho" : undefined}
-            data-testid="discard-review-draft"
-          >
-            <Trash2Icon /> Descartar rascunho
-          </Button>
-        </div>
       </div>
 
       {syncStatus.state === "error" && syncStatus.operation === "save" && (
