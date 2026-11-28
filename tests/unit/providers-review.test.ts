@@ -27,6 +27,7 @@ describe("registro de provedores", () => {
 
 describe("resolveLlm", () => {
   beforeEach(() => {
+    vi.stubEnv("ANKI_STUDIO_MODE", "public");
     vi.stubEnv("ALLOW_SERVER_KEY", "false");
     vi.stubEnv("OLLAMA_ENABLED", "false");
     vi.stubEnv("OPENAI_API_KEY", "sk-servidor-openai");
@@ -50,10 +51,13 @@ describe("resolveLlm", () => {
   });
 
   it("não usa a chave do servidor em deploy público", () => {
+    vi.stubEnv("ALLOW_SERVER_KEY", "true");
     expect(() => resolveLlm(req(), { provider: "openai", model: "" })).toThrow(/Informe sua chave de OpenAI/);
   });
 
   it("usa a chave do servidor quando liberada (uso local)", () => {
+    vi.stubEnv("ANKI_STUDIO_MODE", "private");
+    vi.stubEnv("ANKI_STUDIO_ORIGIN", "https://studio.example");
     vi.stubEnv("ALLOW_SERVER_KEY", "true");
     resetEnvCache();
     expect(resolveLlm(req(), { provider: "openai", model: "" }).apiKey).toBe("sk-servidor-openai");
@@ -66,6 +70,8 @@ describe("resolveLlm", () => {
 
   it("Ollama só funciona quando liberado localmente", () => {
     expect(() => resolveLlm(req(), { provider: "ollama", model: "llama3.1" })).toThrow(/só está disponível/);
+    vi.stubEnv("ANKI_STUDIO_MODE", "private");
+    vi.stubEnv("ANKI_STUDIO_ORIGIN", "https://studio.example");
     vi.stubEnv("OLLAMA_ENABLED", "true");
     resetEnvCache();
     expect(resolveLlm(req(), { provider: "ollama", model: "llama3.1" }).baseURL).toBe("http://127.0.0.1:11434/v1");

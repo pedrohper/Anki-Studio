@@ -25,13 +25,16 @@ describe("lembrete diário", () => {
   let dir: string;
   beforeEach(() => {
     dir = mkdtempSync(path.join(tmpdir(), "anki-reminder-"));
-    process.env.ANKI_STUDIO_DATA_DIR = dir;
+    vi.stubEnv("ANKI_STUDIO_DATA_DIR", dir);
+    vi.stubEnv("ANKI_STUDIO_MODE", "private");
+    vi.stubEnv("ANKI_STUDIO_ORIGIN", "https://studio.example");
     // AnkiConnect "fechado": o lembrete vira a mensagem genérica.
-    process.env.ANKI_CONNECT_URL = "http://127.0.0.1:9";
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("AnkiConnect indisponível na fixture")));
     sent.length = 0;
   });
   afterEach(() => {
-    delete process.env.ANKI_STUDIO_DATA_DIR;
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     rmSync(dir, { recursive: true, force: true });
   });
 

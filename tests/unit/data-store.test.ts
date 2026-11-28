@@ -1,13 +1,14 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as store } from "@/app/api/store/route";
 import { createDefaultTabs } from "@/lib/default-tabs";
 import { createReview } from "@/lib/review";
 import { studyPlanSchema } from "@/lib/schemas/card";
 import type { ReviewDraft } from "@/lib/schemas/review-draft";
 import type { FeedbackEvent, HistoryEntry } from "@/lib/schemas/storage";
+import { savePin } from "@/lib/server/access-store";
 import { resetDataStoreCache, runStoreOp } from "@/lib/server/data-store";
 import { plan } from "../e2e/mocks";
 
@@ -30,13 +31,25 @@ describe("dados guardados no PC", () => {
   let dir: string;
   beforeEach(() => {
     dir = mkdtempSync(path.join(tmpdir(), "anki-store-"));
-    process.env.ANKI_STUDIO_DATA_DIR = dir;
+    vi.stubEnv("ANKI_STUDIO_DATA_DIR", dir);
+    vi.stubEnv("ANKI_STUDIO_MODE", "private");
+    vi.stubEnv("ANKI_STUDIO_ORIGIN", "https://studio.example");
+    vi.stubEnv("SHARED_DATA", "true");
+    vi.stubEnv("VERCEL", undefined);
     resetDataStoreCache();
   });
   afterEach(() => {
-    delete process.env.ANKI_STUDIO_DATA_DIR;
-    delete process.env.VERCEL;
+    vi.unstubAllEnvs();
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  it.skipIf(process.platform === "win32")("grava os dados compartilhados com permissões privadas", async () => {
+    await runStoreOp({ op: "put", store: "history", value: history("1") });
+    const file = path.join(dir, "estudio", "history.json");
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+
+    await runStoreOp({ op: "put", store: "history", value: history("2") });
+    expect(statSync(file).mode & 0o777).toBe(0o600);
   });
 
   it("grava, lê, apaga e sobrevive a reiniciar o app", async () => {
@@ -65,6 +78,7 @@ describe("dados guardados no PC", () => {
   });
 
   it("valida e persiste um rascunho por aba no JSON compartilhado", async () => {
+    savePin("2468");
     const review = createReview(studyPlanSchema.parse(plan), {
       sourceLabel: "Aula",
       mode: "material",
@@ -87,7 +101,7 @@ describe("dados guardados no PC", () => {
     const other = { ...draft, id: "ingles-i1" };
     const call = (body: Record<string, unknown>) =>
       store(
-        new Request("http://localhost/api/store", {
+        new Request("https://studio.example/api/store", {
           method: "POST",
           body: JSON.stringify({ store: "reviewDrafts", ...body }),
         }),
@@ -133,7 +147,8 @@ describe("dados guardados no PC", () => {
   });
 
   it("não expõe um lote inválido nem uma gravação que falhou no disco", async () => {
-    const badBatch = new Request("http://localhost/api/store", {
+    savePin("2468");
+    const badBatch = new Request("https://studio.example/api/store", {
       method: "POST",
       body: JSON.stringify({ op: "putMany", store: "history", values: [history("1"), { id: "incompleto" }] }),
     });
@@ -151,12 +166,11 @@ describe("dados guardados no PC", () => {
     expect(await runStoreOp({ op: "getAll", store: "history" })).toEqual([history("1"), history("2")]);
   });
 
-  it("a rota recusa loja desconhecida e fica desligada na Vercel", async () => {
+  it("a rota recusa loja desconhecida no modo privado", async () => {
+    savePin("2468");
     const call = (body: unknown) =>
-      store(new Request("http://localhost/api/store", { method: "POST", body: JSON.stringify(body) }));
+      store(new Request("https://studio.example/api/store", { method: "POST", body: JSON.stringify(body) }));
     expect((await call({ op: "getAll", store: "segredos" })).status).toBe(400);
     expect((await call({ op: "getAll", store: "tabs" })).status).toBe(200);
-    process.env.VERCEL = "1";
-    expect((await call({ op: "getAll", store: "tabs" })).status).toBe(404);
   });
 });

@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as accessGet } from "@/app/api/access/route";
 import { POST as tunnelConfig } from "@/app/api/access/tunnel/config/route";
 import { savePin } from "@/lib/server/access-store";
@@ -12,16 +12,19 @@ describe("link de fora de casa", () => {
   let dir: string;
   beforeEach(() => {
     dir = mkdtempSync(path.join(tmpdir(), "anki-tunnel-"));
-    process.env.ANKI_STUDIO_DATA_DIR = dir;
+    vi.stubEnv("ANKI_STUDIO_DATA_DIR", dir);
+    vi.stubEnv("ANKI_STUDIO_MODE", "private");
+    vi.stubEnv("ANKI_STUDIO_ORIGIN", "https://studio.example");
+    vi.stubEnv("VERCEL", undefined);
   });
   afterEach(async () => {
     await stopTunnel(false);
-    delete process.env.ANKI_STUDIO_DATA_DIR;
+    vi.unstubAllEnvs();
     rmSync(dir, { recursive: true, force: true });
   });
 
   const post = (body: unknown) =>
-    new Request("http://localhost/api/access/tunnel/config", {
+    new Request("https://studio.example/api/access/tunnel/config", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
@@ -32,6 +35,7 @@ describe("link de fora de casa", () => {
   });
 
   it("guarda o token no PC e nunca devolve para o navegador", async () => {
+    savePin("2468");
     const saved = await tunnelConfig(
       post({ provider: "ngrok", ngrokToken: "tok_123", ngrokDomain: "https://x.ngrok-free.app" }),
     );

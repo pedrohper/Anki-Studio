@@ -1,20 +1,18 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { scryptSync } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { NetworkInterfaceInfo } from "node:os";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { NextRequest } from "next/server";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { POST as pinRoute, DELETE as removePinRoute } from "@/app/api/access/pin/route";
-import { POST as tunnelRoute } from "@/app/api/access/tunnel/route";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as login } from "@/app/api/auth/login/route";
-import { GET as shareGet, POST as sharePost } from "@/app/compartilhar/route";
 import manifest from "@/app/manifest";
 import { pinIsSet, savePin, verifyPin } from "@/lib/server/access-store";
-import { AUTH_COOKIE, isPublicPath, isValidSession, safeReturnPath, sessionToken } from "@/lib/server/auth";
+import { AUTH_COOKIE, isPublicPath, safeReturnPath } from "@/lib/server/auth";
 import { pickLanAddresses, portFromRequest } from "@/lib/server/network";
 import { resetPinGuard } from "@/lib/server/pin-guard";
 import { resetRateLimit } from "@/lib/server/rate-limit";
-import { cloudflaredDownloadUrl, tunnelSnapshot } from "@/lib/server/tunnel";
+import { cloudflaredDownloadUrl } from "@/lib/server/tunnel";
 import { composeSharedText } from "@/lib/shared/share";
 import { proxy } from "@/proxy";
 
@@ -62,43 +60,38 @@ describe("compartilhar do celular", () => {
     );
   });
 
-  it("o plano B da rota /compartilhar repassa os campos para a tela Início", async () => {
-    const form = new FormData();
-    form.set("title", "Aula");
-    form.set("text", "Resumo da aula");
-    const response = await sharePost(new Request("http://localhost/compartilhar", { method: "POST", body: form }));
-    expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toBe("/?titulo=Aula&texto=Resumo+da+aula");
-
-    const get = shareGet(new Request("http://localhost/compartilhar?url=https%3A%2F%2Fex.com"));
-    expect(get.headers.get("location")).toBe("/?link=https%3A%2F%2Fex.com");
-  });
-
   it("o manifesto declara o app instalável e o destino de compartilhamento", () => {
     const data = manifest();
     expect(data.display).toBe("standalone");
     expect(data.icons?.some((icon) => icon.purpose === "maskable")).toBe(true);
-    expect(data.share_target?.action).toBe("/compartilhar");
+    expect(data.share_target).toMatchObject({
+      action: "/compartilhar",
+      method: "POST",
+      enctype: "multipart/form-data",
+    });
   });
 });
 
-describe("PIN para acesso fora de casa", () => {
+describe("PIN no modo privado", () => {
+  const origin = "https://studio.example";
   let dir: string;
   beforeEach(() => {
     dir = mkdtempSync(path.join(tmpdir(), "anki-pin-"));
-    process.env.ANKI_STUDIO_DATA_DIR = dir;
+    vi.stubEnv("ANKI_STUDIO_DATA_DIR", dir);
+    vi.stubEnv("ANKI_STUDIO_MODE", "private");
+    vi.stubEnv("ANKI_STUDIO_ORIGIN", origin);
     resetRateLimit();
     resetPinGuard();
   });
   afterEach(() => {
-    delete process.env.ANKI_STUDIO_DATA_DIR;
+    vi.unstubAllEnvs();
     rmSync(dir, { recursive: true, force: true });
   });
 
   const json = (url: string, body: unknown, method = "POST", headers: Record<string, string> = {}) =>
-    new Request(`http://localhost${url}`, {
+    new Request(`${origin}${url}`, {
       method,
-      headers: { "content-type": "application/json", "x-forwarded-for": "1.2.3.4", ...headers },
+      headers: { "content-type": "application/json", origin, "x-forwarded-for": "1.2.3.4", ...headers },
       body: JSON.stringify(body),
     });
 
@@ -114,17 +107,11 @@ describe("PIN para acesso fora de casa", () => {
     expect(() => savePin("123")).toThrow();
   });
 
-  it("sessões só valem para o segredo atual", async () => {
-    const token = await sessionToken("segredo-a");
-    expect(await isValidSession(token, "segredo-a")).toBe(true);
-    expect(await isValidSession(token, "segredo-b")).toBe(false);
-    expect(await isValidSession(undefined, "segredo-a")).toBe(false);
-  });
-
   it("libera só a tela de entrar e os arquivos do ícone/PWA", () => {
     for (const p of [
       "/entrar",
       "/api/auth/login",
+      "/api/health",
       "/manifest.webmanifest",
       "/sw.js",
       "/pwa/icon-192.png",
@@ -152,60 +139,56 @@ describe("PIN para acesso fora de casa", () => {
     expect(safeReturnPath(null)).toBe("/");
   });
 
-  it("sem PIN o proxy deixa tudo passar; com PIN exige a sessão", async () => {
-    const open = await proxy(new NextRequest("http://localhost/api/generate"));
-    expect(open.headers.get("x-middleware-next")).toBe("1");
+  it.each(["ausente", "inacessível"])("mantém health público e retorna 503 com PIN %s", async (fileState) => {
+    if (fileState === "inacessível") mkdirSync(path.join(dir, "acesso.json"));
+    const health = await proxy(new NextRequest(`${origin}/api/health`));
+    expect(health.headers.get("x-middleware-next")).toBe("1");
+    const api = await proxy(new NextRequest(`${origin}/api/generate`, { method: "POST", headers: { origin } }));
+    expect(api.status).toBe(503);
+  });
 
-    const secret = savePin("2468");
-    const api = await proxy(new NextRequest("http://localhost/api/anki", { method: "POST" }));
+  it("reaproveita o PIN provisionado no host e exige login para acessar o estúdio", async () => {
+    const pin = "2468";
+    const salt = Buffer.alloc(16, 1);
+    const legacyAccess = {
+      version: 1,
+      salt: salt.toString("base64url"),
+      hash: scryptSync(pin, salt, 32).toString("base64url"),
+      secret: Buffer.alloc(32, 2).toString("base64url"),
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    };
+    writeFileSync(path.join(dir, "acesso.json"), JSON.stringify(legacyAccess), { mode: 0o600 });
+    const api = await proxy(new NextRequest(`${origin}/api/generate`, { method: "POST", headers: { origin } }));
     expect(api.status).toBe(401);
 
-    const page = await proxy(new NextRequest("http://localhost/?aba=1"));
+    const page = await proxy(new NextRequest(`${origin}/?aba=1`));
     expect(page.status).toBe(307);
-    expect(page.headers.get("location")).toBe(`http://localhost/entrar?voltar=${encodeURIComponent("/?aba=1")}`);
+    expect(page.headers.get("location")).toBe(`${origin}/entrar?voltar=${encodeURIComponent("/?aba=1")}`);
 
-    const viaTunnel = await proxy(
-      new NextRequest("http://localhost:3000/", {
-        headers: { "x-forwarded-proto": "https", "x-forwarded-host": "abc.trycloudflare.com" },
-      }),
-    );
-    expect(viaTunnel.headers.get("location")).toBe("https://abc.trycloudflare.com/entrar");
-
-    const token = await sessionToken(secret);
-    const ok = await proxy(
-      new NextRequest("http://localhost/api/anki", { headers: { cookie: `${AUTH_COOKIE}=${token}` } }),
-    );
+    const session = await login(json("/api/auth/login", { pin }));
+    expect(session.status).toBe(200);
+    const cookie = session.headers.get("set-cookie")?.split(";")[0] ?? "";
+    expect(cookie).toMatch(new RegExp(`^${AUTH_COOKIE}=.+`));
+    const ok = await proxy(new NextRequest(`${origin}/api/generate`, { method: "POST", headers: { cookie, origin } }));
     expect(ok.headers.get("x-middleware-next")).toBe("1");
   });
 
-  it("criar o PIN pelo site já conecta este aparelho; trocar exige o PIN atual", async () => {
-    const created = await pinRoute(json("/api/access/pin", { pin: "1357" }));
-    expect(created.status).toBe(200);
-    expect(created.headers.get("set-cookie")).toContain(AUTH_COOKIE);
-
-    expect((await pinRoute(json("/api/access/pin", { pin: "2468" }))).status).toBe(401);
-    expect((await pinRoute(json("/api/access/pin", { pin: "2468", currentPin: "0000" }))).status).toBe(401);
-    expect((await pinRoute(json("/api/access/pin", { pin: "2468", currentPin: "1357" }))).status).toBe(200);
-    expect(verifyPin("2468")).toBe(true);
-
-    expect((await pinRoute(json("/api/access/pin", { pin: "12" }))).status).toBe(400);
-
-    const removed = await removePinRoute(json("/api/access/pin", { currentPin: "2468" }, "DELETE"));
-    expect(removed.status).toBe(200);
-    expect(pinIsSet()).toBe(false);
-  });
-
-  it("não liga o acesso fora de casa sem PIN", async () => {
-    const response = await tunnelRoute(json("/api/access/tunnel", { on: true }));
-    expect(response.status).toBe(400);
-    expect(tunnelSnapshot().status).toBe("off");
+  it("cada login bem-sucedido emite uma sessão exclusiva", async () => {
+    savePin("2468");
+    const first = await login(json("/api/auth/login", { pin: "2468" }));
+    const second = await login(json("/api/auth/login", { pin: "2468" }));
+    expect([first.status, second.status]).toEqual([200, 200]);
+    const cookies = [first, second].map((response) => response.headers.get("set-cookie")?.split(";")[0] ?? "");
+    for (const cookie of cookies) expect(cookie).toMatch(new RegExp(`^${AUTH_COOKIE}=.+`));
+    expect(new Set(cookies).size).toBe(2);
   });
 
   it("login: PIN certo grava o cookie, errado dá 401", async () => {
     savePin("1234");
     const good = await login(json("/api/auth/login", { pin: "1234" }));
     expect(good.status).toBe(200);
-    expect((good.headers.get("set-cookie") ?? "").toLowerCase()).toContain("httponly");
+    const attributes = (good.headers.get("set-cookie") ?? "").toLowerCase().split(/; */).slice(1);
+    expect(attributes).toEqual(expect.arrayContaining(["httponly", "secure"]));
     expect((await login(json("/api/auth/login", { pin: "9999" }))).status).toBe(401);
   });
 

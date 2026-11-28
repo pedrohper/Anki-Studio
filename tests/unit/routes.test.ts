@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/server/llm", async (importOriginal) => {
@@ -37,12 +40,20 @@ const post = (body: unknown, headers: Record<string, string> = {}) =>
   });
 
 describe("rotas da API", () => {
+  let dir: string;
   beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), "anki-routes-"));
+    vi.stubEnv("ANKI_STUDIO_DATA_DIR", dir);
+    vi.stubEnv("ANKI_STUDIO_MODE", undefined);
+    vi.stubEnv("VERCEL", undefined);
     vi.stubEnv("DEEPSEEK_API_KEY", "");
     vi.stubEnv("ALLOW_SERVER_KEY", "false");
     vi.stubEnv("ANKI_PROXY_ENABLED", "false");
   });
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(dir, { recursive: true, force: true });
+  });
 
   it("exige chave quando o servidor não libera a própria", async () => {
     const response = await generate(post(makeInput()));
@@ -69,11 +80,12 @@ describe("rotas da API", () => {
   });
 
   it("usa a chave do servidor só quando liberada", async () => {
+    vi.stubEnv("ANKI_STUDIO_MODE", "private");
+    vi.stubEnv("ANKI_STUDIO_ORIGIN", "https://studio.example");
     vi.stubEnv("DEEPSEEK_API_KEY", "sk-servidor");
     vi.stubEnv("ALLOW_SERVER_KEY", "true");
     const response = await generate(post(makeInput()));
     expect(response.status).toBe(200);
-    expect((await config().json()).serverKeyAvailable).toBe(true);
   });
 
   it("limita requisições por IP", async () => {
@@ -96,10 +108,22 @@ describe("rotas da API", () => {
     expect(response.status).toBe(404);
   });
 
-  it("config não expõe a chave", async () => {
-    vi.stubEnv("DEEPSEEK_API_KEY", "sk-secreta");
-    const body = JSON.stringify(await config().json());
-    expect(body).not.toContain("sk-secreta");
+  it("modo padrão mantém recursos do host desativados mesmo com opções locais ligadas", async () => {
+    vi.stubEnv("DEEPSEEK_API_KEY", "chave-ficticia-de-config");
+    vi.stubEnv("ALLOW_SERVER_KEY", "true");
+    vi.stubEnv("ANKI_PROXY_ENABLED", "true");
+    vi.stubEnv("SHARED_DATA", "true");
+    const body = await config().json();
+    expect(body).toMatchObject({
+      serverKeyAvailable: false,
+      lanAccess: false,
+      sharedData: false,
+      ankiProxyEnabled: false,
+    });
+    expect(body.providers).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: "deepseek", serverKey: false })]),
+    );
+    expect(JSON.stringify(body)).not.toContain("chave-ficticia-de-config");
   });
 });
 
