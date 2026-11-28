@@ -7,15 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/client/api";
+import { safeReturnPath } from "@/lib/shared/navigation";
 
 /** Só aceita voltar para um caminho do próprio site. */
 function returnPath(): string {
-  const value = new URLSearchParams(window.location.search).get("voltar");
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return "/";
-  return value;
+  return safeReturnPath(new URLSearchParams(window.location.search).get("voltar"));
 }
 
-/** Tela do PIN: aparece quando você criou um PIN nas Configurações. */
 export function LoginForm() {
   const id = useId();
   const [pin, setPin] = useState("");
@@ -43,7 +41,7 @@ export function LoginForm() {
         <h1 className="flex items-center gap-2 font-semibold text-lg">
           <LockIcon className="size-4 text-primary" /> Digite o seu PIN
         </h1>
-        <p className="text-muted-foreground text-sm">O mesmo PIN que você criou nas Configurações do Anki Studio.</p>
+        <p className="text-muted-foreground text-sm">Use o PIN configurado neste servidor.</p>
       </div>
       <div className="grid gap-2">
         <Label htmlFor={`${id}-pin`}>PIN</Label>
@@ -69,7 +67,7 @@ export function LoginForm() {
       <Button type="submit" disabled={pending || pin.length < 4}>
         {pending && <Loader2Icon className="animate-spin" />} Entrar
       </Button>
-      <p className="text-muted-foreground text-xs">Este aparelho fica conectado por 90 dias.</p>
+      <p className="text-muted-foreground text-xs">A sessão dura até 30 dias e expira após 14 dias sem uso.</p>
     </form>
   );
 }

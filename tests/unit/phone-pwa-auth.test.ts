@@ -8,10 +8,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as login } from "@/app/api/auth/login/route";
 import manifest from "@/app/manifest";
 import { pinIsSet, savePin, verifyPin } from "@/lib/server/access-store";
-import { AUTH_COOKIE, isPublicPath, safeReturnPath } from "@/lib/server/auth";
+import { AUTH_COOKIE, isPublicPath } from "@/lib/server/auth";
 import { pickLanAddresses, portFromRequest } from "@/lib/server/network";
 import { resetPinGuard } from "@/lib/server/pin-guard";
 import { resetRateLimit } from "@/lib/server/rate-limit";
+import { safeReturnPath } from "@/lib/shared/navigation";
 import { composeSharedText } from "@/lib/shared/share";
 import { proxy } from "@/proxy";
 

@@ -27,16 +27,6 @@ export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((pattern) => pattern.test(pathname));
 }
 
-/** Só aceita voltar para um caminho do próprio site (evita redirecionamento aberto). */
-export function safeReturnPath(value: string | null | undefined): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/";
-  // Barra invertida e caracteres de controle podem virar "//" em alguns navegadores.
-  if (value.includes("\\") || [...value].some((char) => char.charCodeAt(0) < 0x20 || char.charCodeAt(0) === 0x7f)) {
-    return "/";
-  }
-  return value;
-}
-
 /**
  * Cookie Secure? Decide pela origem canônica configurada (ANKI_STUDIO_ORIGIN),
  * nunca por x-forwarded-proto. O parâmetro fica por compatibilidade.

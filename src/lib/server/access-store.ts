@@ -44,7 +44,9 @@ export function dataDir(): string {
 export function ensureDataDir(dir = dataDir()): string {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   try {
-    if (process.platform !== "win32" && (statSync(dir).mode & 0o077) !== 0) chmodSync(dir, 0o700);
+    if (process.platform !== "win32" && (statSync(/* turbopackIgnore: true */ dir).mode & 0o077) !== 0) {
+      chmodSync(dir, 0o700);
+    }
   } catch {
     // sem permissão para ajustar: segue com o que existe
   }
