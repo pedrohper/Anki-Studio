@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { reviewDraftSchema } from "@/lib/schemas/review-draft";
 import { contextEntrySchema, feedbackEventSchema, historyEntrySchema } from "@/lib/schemas/storage";
 import { tabSchema } from "@/lib/schemas/tab";
 import { dataDir } from "./access-store";
@@ -12,7 +13,7 @@ import { dataDir } from "./access-store";
  * navegador guarda os próprios dados no IndexedDB.
  */
 
-export const STORES = ["tabs", "contexts", "history", "feedback", "kv"] as const;
+export const STORES = ["tabs", "contexts", "history", "feedback", "reviewDrafts", "kv"] as const;
 export const storeNameSchema = z.enum(STORES);
 export type StoreName = z.infer<typeof storeNameSchema>;
 
@@ -22,6 +23,7 @@ const recordSchemas = {
   contexts: contextEntrySchema,
   history: historyEntrySchema,
   feedback: feedbackEventSchema,
+  reviewDrafts: reviewDraftSchema,
 };
 
 export function sharedDataEnabled(): boolean {
