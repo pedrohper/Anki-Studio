@@ -101,7 +101,7 @@ Next.js 16 (App Router, Route Handlers) · React 19 · TypeScript estrito · Zod
 
 ## Rodando no seu computador
 
-Pré-requisitos: **Node.js 22+** e **pnpm** (`npm i -g pnpm`).
+Pré-requisitos: **Node.js 22.19 ou posterior** e **pnpm** (`npm i -g pnpm`).
 
 ```bash
 git clone https://github.com/pedrohper/Anki-Studio.git
@@ -110,19 +110,7 @@ pnpm install
 cp .env.example .env.local   # no Windows: copy .env.example .env.local
 ```
 
-No `.env.local`, para uso só seu (preencha só as chaves que tiver):
-
-```env
-DEEPSEEK_API_KEY=sk-...
-OPENAI_API_KEY=
-GEMINI_API_KEY=
-OPENROUTER_API_KEY=
-GROQ_API_KEY=
-MISTRAL_API_KEY=
-ALLOW_SERVER_KEY=true
-ANKI_PROXY_ENABLED=true
-OLLAMA_ENABLED=false   # true se tiver o Ollama instalado
-```
+O perfil `public` é o padrão, inclusive para experimentar no seu computador. As chaves dos provedores são informadas nas Configurações do app e os dados de estudo ficam no navegador. Veja [Implantação segura](docs/IMPLANTACAO.md) para habilitar o compartilhamento entre seus aparelhos ou usar chaves do servidor.
 
 ```bash
 pnpm dev          # desenvolvimento em http://localhost:3000
@@ -145,19 +133,7 @@ O Chrome pode pedir permissão para o site acessar a rede local; é só aceitar.
 
 ### Usando no celular
 
-**Mesmo Wi-Fi.** Rode o `executar.bat`: ele mostra o endereço (ex.: `http://192.168.0.10:3000`) e um QR code. O mesmo QR fica em Configurações › Abrir no celular. Se não abrir, deixe a rede do Windows como **Privada** e permita o Node.js no firewall.
-
-**Fora de casa.** Em Configurações › Abrir no celular:
-
-1. Crie um **PIN** (4 a 12 números). A partir daí, todo aparelho novo pede o PIN uma vez (fica conectado por 90 dias).
-2. Clique em **Ligar acesso fora de casa**. Na primeira vez o app baixa o `cloudflared` (do GitHub oficial da Cloudflare) para `data/bin`; depois aparece um link `https://….trycloudflare.com` com QR code, que muda cada vez que você liga.
-3. **Link fixo (recomendado):** em "Tipo de link", escolha **ngrok**, crie uma conta grátis e cole o token. O endereço passa a ser sempre o mesmo, então o app instalado no celular nunca quebra.
-
-Se o link cair, ele religa sozinho (e confere a cada minuto se continua abrindo). Se estava ligado quando você fechou o app, volta ligado ao abrir. Deixe o PC sem hibernar.
-
-Por baixo: o PIN fica em `data/acesso.json` só como hash (scrypt), com um segredo aleatório que assina os cookies `HttpOnly`; trocar o PIN desconecta todos os aparelhos. O `proxy.ts` bloqueia páginas e API sem sessão, e o login tem limite por IP e trava por 15 min (dobrando a cada vez) depois de 10 erros seguidos, porque um PIN de 4 números tem só 10 mil combinações.
-
-**Como app.** Pelo link https, abra no Chrome do Android › menu › **Instalar app**. O Anki Studio passa a aparecer no **Compartilhar** de outros apps (navegador, YouTube, leitor de PDF). No Wi-Fi (http) o navegador não deixa instalar, mas o site funciona igual.
+Configure uma origem HTTPS dedicada para o seu perfil privado e acesse pelo endereço configurado. Ao instalar no Chrome do Android pelo menu **Instalar app**, o Anki Studio passa a aparecer no **Compartilhar** de outros apps. [Implantação segura](docs/IMPLANTACAO.md)
 
 | Abrir no celular | Tela do PIN |
 | --- | --- |
@@ -165,13 +141,13 @@ Por baixo: o PIN fica em `data/acesso.json` só como hash (scrypt), com um segre
 
 ## Deploy
 
-**Vercel:** importe o repositório e pronto. Em produção, deixe `ALLOW_SERVER_KEY=false` (padrão) para cada visitante usar a própria chave, e defina `NEXT_PUBLIC_SITE_URL` com o endereço do site para a prévia do link (imagem em `src/app/opengraph-image.png`) sair certa no LinkedIn.
+**Vercel:** use `ANKI_STUDIO_MODE=public` e defina `NEXT_PUBLIC_SITE_URL` com a origem HTTPS da beta para a prévia de compartilhamento.
 
 **Docker:**
 
 ```bash
 docker build -t anki-studio .
-docker run -p 3000:3000 anki-studio
+docker run -p 127.0.0.1:3000:3000 anki-studio
 ```
 
 > A transcrição do YouTube pode falhar em servidores na nuvem, porque o YouTube costuma bloquear IPs de data centers. Rodando no seu computador funciona normalmente.

@@ -5,9 +5,11 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  { key: "Strict-Transport-Security", value: "max-age=31536000" },
 ];
 
 const nextConfig: NextConfig = {
+  images: { unoptimized: true },
   // No Docker (BUILD_STANDALONE=1) gera um servidor enxuto em .next/standalone.
   output: process.env.BUILD_STANDALONE ? "standalone" : undefined,
   // Pacotes com binário/wasm ou sockets ficam fora do bundle do servidor.
