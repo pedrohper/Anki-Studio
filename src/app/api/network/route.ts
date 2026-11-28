@@ -1,14 +1,24 @@
 import { networkInterfaces } from "node:os";
 import { NextResponse } from "next/server";
-import { pickLanAddresses, portFromRequest } from "@/lib/server/network";
+import { errorResponse } from "@/lib/server/errors";
+import { requireSession } from "@/lib/server/guard";
+import { pickLanAddresses } from "@/lib/server/network";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Endereços da rede local (Wi-Fi) para abrir o app no celular.
- * Na Vercel não faz sentido (e não expomos nada): devolve lista vazia.
+ * Endereços da rede local (Wi-Fi) para abrir o app no celular. Só no modo
+ * private, com sessão. A porta é a do servidor (nunca deduzida do Host).
  */
 export function GET(request: Request) {
-  if (process.env.VERCEL) return NextResponse.json({ addresses: [] });
-  return NextResponse.json({ addresses: pickLanAddresses(networkInterfaces(), portFromRequest(request)) });
+  try {
+    requireSession(request);
+    const port = process.env.PORT ?? "3000";
+    return NextResponse.json(
+      { addresses: pickLanAddresses(networkInterfaces(), port) },
+      { headers: { "cache-control": "no-store" } },
+    );
+  } catch (error) {
+    return errorResponse(error);
+  }
 }

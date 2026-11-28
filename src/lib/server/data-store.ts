@@ -1,17 +1,30 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { reviewDraftSchema } from "@/lib/schemas/review-draft";
 import { contextEntrySchema, feedbackEventSchema, historyEntrySchema } from "@/lib/schemas/storage";
 import { tabSchema } from "@/lib/schemas/tab";
-import { dataDir } from "./access-store";
+import { dataDir, ensureDataDir } from "./access-store";
+import { isPrivateMode } from "./deployment";
+import { ApiError } from "./errors";
 
 /**
  * Dados do estúdio guardados no PC (data/estudio/*.json) quando o app roda em
- * casa. Assim o PC e o celular (pelo Wi-Fi ou pelo link de fora de casa) veem
- * as mesmas abas, histórico e conquistas. Na Vercel isto fica desligado e cada
- * navegador guarda os próprios dados no IndexedDB.
+ * casa (modo private). Assim o PC e o celular veem as mesmas abas, histórico e
+ * conquistas. No modo public (e na Vercel) isto fica desligado e cada navegador
+ * guarda os próprios dados no IndexedDB.
+ *
+ * Pasta 0700, arquivos 0600, e tetos de tamanho por pedido, por registro e por coleção.
  */
+
+/** Teto do corpo de um pedido à rota /api/store. */
+export const MAX_STORE_REQUEST_BYTES = 16 * 1024 * 1024;
+/** Teto de cada coleção serializada no disco. */
+const MAX_STORE_FILE_BYTES = 32 * 1024 * 1024;
+/** Teto de registros por coleção. */
+const MAX_RECORDS = 50_000;
+/** Teto de um valor do kv serializado. */
+const MAX_KV_VALUE_BYTES = 1024 * 1024;
 
 export const STORES = ["tabs", "contexts", "history", "feedback", "reviewDrafts", "kv"] as const;
 export const storeNameSchema = z.enum(STORES);
@@ -27,7 +40,7 @@ const recordSchemas = {
 };
 
 export function sharedDataEnabled(): boolean {
-  return !process.env.VERCEL && process.env.SHARED_DATA !== "false";
+  return isPrivateMode() && !process.env.VERCEL && process.env.SHARED_DATA !== "false";
 }
 
 const storeDir = () => path.join(dataDir(), "estudio");
@@ -62,9 +75,17 @@ function load(store: StoreName): Records {
 }
 
 function persist(store: StoreName, records: Records) {
-  mkdirSync(storeDir(), { recursive: true });
+  if (Object.keys(records).length > MAX_RECORDS) {
+    throw new ApiError(413, "Essa coleção passou do limite de registros.", "store_full");
+  }
+  const content = JSON.stringify(records);
+  if (Buffer.byteLength(content) > MAX_STORE_FILE_BYTES) {
+    throw new ApiError(413, "Essa coleção passou do limite de tamanho.", "store_full");
+  }
+  ensureDataDir(dataDir());
+  ensureDataDir(storeDir());
   const temp = `${storePath(store)}.tmp`;
-  writeFileSync(temp, JSON.stringify(records));
+  writeFileSync(temp, content, { mode: 0o600 });
   renameSync(temp, storePath(store));
 }
 
@@ -84,23 +105,31 @@ async function mutate<T>(store: StoreName, change: (records: Records) => T): Pro
 }
 
 const recordStoreSchema = storeNameSchema.exclude(["kv"]);
-const kvKeySchema = z.string().min(1, "Informe a chave do registro.");
+const keySchema = z.string().max(200);
+const kvKeySchema = keySchema.min(1, "Informe a chave do registro.");
 export const storeOpSchema = z
   .discriminatedUnion("op", [
     z.object({ op: z.literal("getAll"), store: storeNameSchema }),
-    z.object({ op: z.literal("get"), store: storeNameSchema, key: z.string() }),
-    z.object({ op: z.literal("put"), store: storeNameSchema, value: z.unknown(), key: z.string().optional() }),
+    z.object({ op: z.literal("get"), store: storeNameSchema, key: keySchema }),
+    z.object({ op: z.literal("put"), store: storeNameSchema, value: z.unknown(), key: keySchema.optional() }),
     z.object({ op: z.literal("putMany"), store: recordStoreSchema, values: z.array(z.unknown()).max(20_000) }),
     /** Só grava o que ainda não existe (usado ao juntar os dados de um aparelho). */
     z.object({ op: z.literal("mergeMany"), store: recordStoreSchema, values: z.array(z.unknown()).max(20_000) }),
-    z.object({ op: z.literal("delete"), store: storeNameSchema, key: z.string() }),
-    z.object({ op: z.literal("deleteWhere"), store: storeNameSchema, field: z.string(), equals: z.string() }),
+    z.object({ op: z.literal("delete"), store: storeNameSchema, key: keySchema }),
+    z.object({
+      op: z.literal("deleteWhere"),
+      store: storeNameSchema,
+      field: z.string().min(1).max(100),
+      equals: z.string().max(500),
+    }),
   ])
   .superRefine((op, ctx) => {
     if (op.op !== "put" || op.store !== "kv") return;
     if (!op.key) ctx.addIssue({ code: "custom", path: ["key"], message: "Informe a chave do registro." });
     if (op.value === undefined)
       ctx.addIssue({ code: "custom", path: ["value"], message: "Informe o valor do registro." });
+    else if (Buffer.byteLength(JSON.stringify(op.value) ?? "") > MAX_KV_VALUE_BYTES)
+      ctx.addIssue({ code: "custom", path: ["value"], message: "Valor grande demais." });
   });
 export type StoreOp = z.infer<typeof storeOpSchema>;
 

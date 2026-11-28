@@ -1,6 +1,6 @@
 import { apkgRequestSchema } from "@/lib/schemas/api";
 import { buildApkg } from "@/lib/server/apkg";
-import { errorResponse, readJson } from "@/lib/server/errors";
+import { ApiError, errorResponse, readJson } from "@/lib/server/errors";
 import { guard } from "@/lib/server/guard";
 import { sanitizeCardHtml } from "@/lib/server/sanitize";
 import { toAnkiTag } from "@/lib/shared/text";
@@ -8,11 +8,37 @@ import { toAnkiTag } from "@/lib/shared/text";
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
+/** Teto do corpo (antes do parse) e da mídia somada depois de decodificada. */
+const MAX_BODY_BYTES = 40 * 1024 * 1024;
+const MAX_MEDIA_TOTAL_BYTES = 25 * 1024 * 1024;
+/** Política de mídia: só áudio e imagem comuns (nada de HTML, SVG ou executável). */
+const MEDIA_EXTENSION = /\.(mp3|ogg|oga|opus|wav|m4a|aac|png|jpe?g|gif|webp)$/i;
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+
+function decodeMedia(media: Array<{ filename: string; dataBase64: string }>) {
+  let total = 0;
+  const seen = new Set<string>();
+  return media.map((item) => {
+    if (!MEDIA_EXTENSION.test(item.filename) || item.filename.startsWith(".")) {
+      throw new ApiError(400, `Tipo de mídia não permitido: ${item.filename.slice(0, 60)}`, "media_not_allowed");
+    }
+    if (seen.has(item.filename)) throw new ApiError(400, "Mídia repetida no pacote.", "media_not_allowed");
+    seen.add(item.filename);
+    if (!BASE64.test(item.dataBase64)) throw new ApiError(400, "Mídia em formato inválido.", "media_not_allowed");
+    const data = Buffer.from(item.dataBase64, "base64");
+    total += data.byteLength;
+    if (total > MAX_MEDIA_TOTAL_BYTES) throw new ApiError(413, "Mídia demais para um pacote.", "payload_too_large");
+    return { filename: item.filename, data };
+  });
+}
+
 /** Monta um .apkg para quem não está com o Anki aberto (ou usa o celular). */
 export async function POST(request: Request) {
   try {
     guard(request, "files");
-    const { deckName, cards, media, sourceLabel } = await readJson(request, apkgRequestSchema);
+    const { deckName, cards, media, sourceLabel } = await readJson(request, apkgRequestSchema, {
+      maxBytes: MAX_BODY_BYTES,
+    });
     const file = await buildApkg(
       deckName,
       cards.map((card) => ({
@@ -22,7 +48,7 @@ export async function POST(request: Request) {
         audioFilename: card.audioFilename,
         tags: card.tags.map(toAnkiTag).filter(Boolean),
       })),
-      media.map((item) => ({ filename: item.filename, data: Buffer.from(item.dataBase64, "base64") })),
+      decodeMedia(media),
       sourceLabel,
     );
     const safeName =
@@ -34,6 +60,7 @@ export async function POST(request: Request) {
       headers: {
         "content-type": "application/octet-stream",
         "content-disposition": `attachment; filename="${safeName}.apkg"`,
+        "cache-control": "no-store",
       },
     });
   } catch (error) {

@@ -70,11 +70,11 @@ export function parseIpv6(raw: string): bigint | null {
   const missing = 8 - left.length - right.length;
   if (tail === undefined ? left.length !== 8 : missing < 1) return null;
   const groups = [...left, ...Array<string>(tail === undefined ? 0 : missing).fill("0"), ...right];
-  return groups.reduce((acc, group) => (acc << 16n) + BigInt(Number.parseInt(group || "0", 16)), 0n);
+  return groups.reduce((acc, group) => (acc << BigInt(16)) + BigInt(Number.parseInt(group || "0", 16)), BigInt(0));
 }
 
 const v6 = (prefix: string, bits: number) => {
-  const base = parseIpv6(prefix) ?? 0n;
+  const base = parseIpv6(prefix) ?? BigInt(0);
   return { base: (base >> BigInt(128 - bits)) << BigInt(128 - bits), bits };
 };
 const inV6 = (value: bigint, range: { base: bigint; bits: number }) =>
@@ -100,7 +100,7 @@ export function isPrivateIp(ip: string): boolean {
   const value = parseIpv6(host);
   if (value === null) return true;
   // IPv4 dentro do IPv6: decide pelo IPv4 (mapeado) ou bloqueia (NAT64 e outros fora de 2000::/3).
-  if (inV6(value, MAPPED_V4)) return v4Blocked(Number(value & 0xffffffffn));
+  if (inV6(value, MAPPED_V4)) return v4Blocked(Number(value & BigInt(0xffffffff)));
   if (inV6(value, NAT64)) return true;
   if (!inV6(value, GLOBAL_UNICAST)) return true;
   return BLOCKED_V6.some((range) => inV6(value, range));

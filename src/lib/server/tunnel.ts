@@ -1,7 +1,8 @@
-import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { type ChildProcess, spawn } from "node:child_process";
+import { existsSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { dataDir } from "./access-store";
+import { isPrivateMode } from "./deployment";
 import { readTunnelConfig, type TunnelProvider, writeTunnelConfig } from "./tunnel-config";
 
 /**
@@ -14,6 +15,7 @@ import { readTunnelConfig, type TunnelProvider, writeTunnelConfig } from "./tunn
  * liga de novo ao abrir (ver src/instrumentation.ts). Só funciona com PIN.
  */
 
+/** "installing" fica no tipo por compatibilidade com a tela; o app não baixa mais nada. */
 export type TunnelStatus = "off" | "installing" | "starting" | "on" | "reconnecting" | "error";
 export type TunnelSnapshot = {
   status: TunnelStatus;
@@ -64,7 +66,10 @@ export function tunnelSnapshot(): TunnelSnapshot {
 
 // ---------- Cloudflare ----------
 
-/** Link oficial de download do cloudflared para este sistema (null = instalar à mão). */
+/**
+ * Página oficial de download do cloudflared para este sistema (só informativa:
+ * o app nunca baixa nem executa binário baixado; quem instala é o operador).
+ */
 export function cloudflaredDownloadUrl(platform = process.platform, arch = process.arch): string | null {
   const base = "https://github.com/cloudflare/cloudflared/releases/latest/download/";
   if (platform === "win32") return `${base}cloudflared-windows-amd64.exe`;
@@ -73,45 +78,49 @@ export function cloudflaredDownloadUrl(platform = process.platform, arch = proce
   return null;
 }
 
-const localBinary = () => path.join(dataDir(), "bin", process.platform === "win32" ? "cloudflared.exe" : "cloudflared");
+/** Onde instaladores oficiais (apt, brew, snap, msi) colocam o cloudflared. */
+const KNOWN_LOCATIONS =
+  process.platform === "win32"
+    ? ["C:\\Program Files (x86)\\cloudflared\\cloudflared.exe", "C:\\Program Files\\cloudflared\\cloudflared.exe"]
+    : ["/usr/local/bin/cloudflared", "/usr/bin/cloudflared", "/opt/homebrew/bin/cloudflared", "/snap/bin/cloudflared"];
+
+/**
+ * Só aceita um executável que o operador instalou: arquivo comum, fora da
+ * pasta de dados do app e (fora do Windows) sem escrita para grupo/outros.
+ */
+export function isTrustedBinary(file: string): boolean {
+  if (!path.isAbsolute(file)) return false;
+  try {
+    const resolved = realpathSync(file);
+    const data = path.resolve(dataDir());
+    if (resolved === data || resolved.startsWith(`${data}${path.sep}`)) return false;
+    const stats = statSync(resolved);
+    if (!stats.isFile()) return false;
+    if (process.platform !== "win32" && (stats.mode & 0o022) !== 0) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function findCloudflared(): string | null {
-  if (existsSync(localBinary())) return localBinary();
-  const which = spawnSync(process.platform === "win32" ? "where" : "which", ["cloudflared"], { encoding: "utf8" });
-  const fromPath = which.status === 0 ? which.stdout.split(/\r?\n/)[0]?.trim() : "";
-  if (fromPath) return fromPath;
-  const windows = [
-    "C:\\Program Files (x86)\\cloudflared\\cloudflared.exe",
-    "C:\\Program Files\\cloudflared\\cloudflared.exe",
-  ];
-  return process.platform === "win32" ? (windows.find((file) => existsSync(file)) ?? null) : null;
+  const configured = process.env.ANKI_STUDIO_CLOUDFLARED_PATH?.trim();
+  if (configured) return isTrustedBinary(configured) ? configured : null;
+  return KNOWN_LOCATIONS.find((file) => existsSync(file) && isTrustedBinary(file)) ?? null;
 }
 
-async function downloadCloudflared(): Promise<string> {
-  const url = cloudflaredDownloadUrl();
-  if (!url) throw new Error("Instale o cloudflared (ex.: brew install cloudflared) e tente de novo.");
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Não consegui baixar o cloudflared (erro ${response.status}).`);
-  const target = localBinary();
-  mkdirSync(path.dirname(target), { recursive: true });
-  writeFileSync(`${target}.download`, Buffer.from(await response.arrayBuffer()));
-  renameSync(`${target}.download`, target);
-  if (process.platform !== "win32") chmodSync(target, 0o755);
-  return target;
-}
+const MISSING_CLOUDFLARED =
+  "Instale o cloudflared pelo instalador oficial (ou defina ANKI_STUDIO_CLOUDFLARED_PATH) e tente de novo.";
 
 const CLOUDFLARE_URL = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/;
 
-async function startCloudflare(port: string, onDown: () => void, onInstalling: () => void): Promise<Runner> {
-  let binary = findCloudflared();
-  if (!binary) {
-    onInstalling();
-    binary = await downloadCloudflared();
-  }
+async function startCloudflare(port: string, onDown: () => void): Promise<Runner> {
+  const binary = findCloudflared();
+  if (!binary) throw new Error(MISSING_CLOUDFLARED);
   const child: ChildProcess = spawn(
     /* turbopackIgnore: true */ binary,
     ["tunnel", "--no-autoupdate", "--url", `http://127.0.0.1:${port}`],
-    { windowsHide: true },
+    { windowsHide: true, shell: false, stdio: ["ignore", "pipe", "pipe"] },
   );
   return new Promise<Runner>((resolve, reject) => {
     let settled = false;
@@ -215,9 +224,7 @@ async function connect(generation: number) {
     const runner =
       config.provider === "ngrok"
         ? await startNgrok(current.port, config.ngrokToken, config.ngrokDomain, onDown)
-        : await startCloudflare(current.port, onDown, () => {
-            if (!stale()) current.status = "installing";
-          });
+        : await startCloudflare(current.port, onDown);
     if (stale()) {
       await runner.stop();
       return;
@@ -313,7 +320,7 @@ export async function stopTunnel(remember = true): Promise<TunnelSnapshot> {
 
 /** Ao abrir o app: se o acesso estava ligado, liga de novo. */
 export function resumeTunnelIfEnabled(port: string, pinSet: boolean) {
-  if (!pinSet || !readTunnelConfig().enabled) return;
+  if (!isPrivateMode() || !pinSet || !readTunnelConfig().enabled) return;
   void startTunnel(port, false);
 }
 

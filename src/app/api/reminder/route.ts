@@ -1,18 +1,15 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { ApiError, errorResponse, readJson } from "@/lib/server/errors";
+import { errorResponse, readJson } from "@/lib/server/errors";
+import { requireSession } from "@/lib/server/guard";
 import { readReminder, updateReminder, vapidPublicKey } from "@/lib/server/reminder";
 
 export const dynamic = "force-dynamic";
 
-function assertLocal() {
-  if (process.env.VERCEL) throw new ApiError(404, "O lembrete funciona com o app rodando no seu PC.", "not_available");
-}
-
-/** Horário, se está ligado, quantos aparelhos recebem e a chave pública para se inscrever. */
-export function GET() {
+/** Lembrete diário: só no modo private, com sessão. Horário, se está ligado, quantos aparelhos recebem e a chave pública para se inscrever. */
+export function GET(request: Request) {
   try {
-    assertLocal();
+    requireSession(request);
     const current = readReminder();
     return NextResponse.json({
       enabled: current.enabled,
@@ -35,8 +32,8 @@ const settingsSchema = z.object({
 
 export async function POST(request: Request) {
   try {
-    assertLocal();
-    const body = await readJson(request, settingsSchema);
+    requireSession(request);
+    const body = await readJson(request, settingsSchema, { maxBytes: 1_024 });
     // Mudou o horário para mais tarde hoje? Deixa mandar de novo hoje.
     const current = updateReminder({ ...body, ...(body.time ? { lastSentDay: "" } : {}) });
     return NextResponse.json({ enabled: current.enabled, time: current.time });

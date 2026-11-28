@@ -1,11 +1,13 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import https from "node:https";
 import path from "node:path";
 import webpush, { type PushSubscription } from "web-push";
 import { z } from "zod";
 import { groupDecks } from "@/lib/shared/decks";
 import { studyStreak, sumDue, toIsoDay } from "@/lib/shared/stats";
-import { dataDir } from "./access-store";
+import { dataDir, writePrivateFile } from "./access-store";
 import { getEnv } from "./env";
+import { publicOnlyLookup } from "./ssrf";
 
 /**
  * Lembrete diário no celular (Web Push). O PC de casa guarda quem pediu o
@@ -16,12 +18,50 @@ import { getEnv } from "./env";
  * ficam em data/lembrete.json, junto com os aparelhos inscritos.
  */
 
-const subscriptionSchema = z.object({
-  endpoint: z.url(),
+/**
+ * Serviços de Web Push verificados (Chrome/Edge/Android, Firefox, Safari, Windows).
+ * Só https na porta padrão, sem usuário/senha. Qualquer outro endpoint é recusado
+ * na inscrição e de novo na hora de enviar.
+ */
+const PUSH_HOSTS = [
+  /^fcm\.googleapis\.com$/,
+  /^android\.googleapis\.com$/,
+  /^updates\.push\.services\.mozilla\.com$/,
+  /^web\.push\.apple\.com$/,
+  /^[a-z0-9-]+\.push\.apple\.com$/,
+  /^[a-z0-9-]+\.notify\.windows\.com$/,
+];
+
+export function isAllowedPushEndpoint(endpoint: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:" || url.port !== "" || url.username || url.password) return false;
+  return PUSH_HOSTS.some((pattern) => pattern.test(url.hostname.toLowerCase()));
+}
+
+/** Saída do Web Push: só para IP público (o lookup recusa rede interna), sem redirecionamento. */
+const pushAgent = new https.Agent({ lookup: publicOnlyLookup, keepAlive: false, maxSockets: 8 });
+
+/** Como fica salvo no arquivo (validado de novo na hora de enviar). */
+const storedSubscriptionSchema = z.object({
+  endpoint: z.string(),
   expirationTime: z.number().nullable().optional(),
   keys: z.object({ p256dh: z.string(), auth: z.string() }),
 });
+
+/** O que o navegador pode inscrever. */
+const subscriptionSchema = z.object({
+  endpoint: z.url().max(2_000).refine(isAllowedPushEndpoint, "Serviço de notificação não permitido."),
+  expirationTime: z.number().nullable().optional(),
+  keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }),
+});
 export { subscriptionSchema };
+
+const MAX_DEVICES = 20;
 
 const fileSchema = z.object({
   vapid: z.object({ publicKey: z.string(), privateKey: z.string() }).nullable().default(null),
@@ -33,8 +73,9 @@ const fileSchema = z.object({
     .default("19:00"),
   lastSentDay: z.string().default(""),
   devices: z
-    .array(z.object({ subscription: subscriptionSchema, label: z.string().default(""), createdAt: z.string() }))
-    .default([]),
+    .array(z.object({ subscription: storedSubscriptionSchema, label: z.string().default(""), createdAt: z.string() }))
+    .default([])
+    .transform((devices) => devices.slice(-MAX_DEVICES)),
 });
 export type ReminderFile = z.infer<typeof fileSchema>;
 
@@ -49,10 +90,7 @@ export function readReminder(): ReminderFile {
 }
 
 function writeReminder(next: ReminderFile) {
-  mkdirSync(dataDir(), { recursive: true });
-  const temp = `${filePath()}.tmp`;
-  writeFileSync(temp, JSON.stringify(next, null, 2), { mode: 0o600 });
-  renameSync(temp, filePath());
+  writePrivateFile(filePath(), JSON.stringify(next, null, 2));
 }
 
 export function updateReminder(patch: Partial<ReminderFile>): ReminderFile {
@@ -72,7 +110,9 @@ export function vapidPublicKey(): string {
 
 export function addDevice(subscription: PushSubscription, label: string) {
   const current = readReminder();
-  const devices = current.devices.filter((device) => device.subscription.endpoint !== subscription.endpoint);
+  const devices = current.devices
+    .filter((device) => device.subscription.endpoint !== subscription.endpoint)
+    .slice(-(MAX_DEVICES - 1));
   devices.push({ subscription: subscriptionSchema.parse(subscription), label, createdAt: new Date().toISOString() });
   updateReminder({ devices });
 }
@@ -122,6 +162,7 @@ export async function readAnkiSnapshot(): Promise<AnkiSnapshot | null> {
     const response = await fetch(url, {
       method: "POST",
       body: JSON.stringify({ action, version: 6, params }),
+      redirect: "error",
       signal: AbortSignal.timeout(8_000),
     });
     const data = (await response.json()) as { result: T; error: string | null };
@@ -172,8 +213,17 @@ export async function sendReminder(message: ReminderMessage): Promise<{ sent: nu
   const gone: string[] = [];
   await Promise.all(
     current.devices.map(async ({ subscription }) => {
+      // Revalida no envio: o arquivo pode ter sido editado à mão.
+      if (!isAllowedPushEndpoint(subscription.endpoint)) {
+        gone.push(subscription.endpoint);
+        return;
+      }
       try {
-        await webpush.sendNotification(subscription, payload, { TTL: 60 * 60 * 6 });
+        await webpush.sendNotification(subscription, payload, {
+          TTL: 60 * 60 * 6,
+          agent: pushAgent,
+          timeout: 15_000,
+        });
         sent++;
       } catch (error) {
         const status = (error as { statusCode?: number }).statusCode;

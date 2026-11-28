@@ -1,16 +1,33 @@
 /**
- * Roda uma vez quando o servidor do Next liga. Se o acesso fora de casa estava
- * ligado quando você fechou o app, ele volta sozinho (com o mesmo link, no ngrok),
- * e começa a checagem do lembrete diário.
+ * Roda uma vez quando o servidor do Next liga.
+ *
+ * - Confere a configuração de implantação e avisa no log (sem segredos) quando
+ *   ela está inválida: nesse caso o proxy responde 503 a tudo.
+ * - Só no modo private: se o acesso fora de casa estava ligado, ele volta
+ *   sozinho, e começa a checagem do lembrete diário.
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.VERCEL) return;
-  const [{ pinIsSet }, { resumeTunnelIfEnabled }, { startReminderScheduler }] = await Promise.all([
+  const { deploymentHealth } = await import("./lib/server/deployment");
+  const health = deploymentHealth();
+  if (!health.ok) {
+    console.error(`[anki-studio] configuração inválida (${health.reason}): o servidor vai responder 503.`);
+    return;
+  }
+  if (health.mode !== "private") return;
+
+  const [{ accessState }, { resumeTunnelIfEnabled }, { startReminderScheduler }] = await Promise.all([
     import("./lib/server/access-store"),
     import("./lib/server/tunnel"),
     import("./lib/server/reminder"),
   ]);
-  resumeTunnelIfEnabled(process.env.PORT ?? "3000", pinIsSet());
+  const access = accessState().status;
+  if (access === "missing") {
+    console.warn("[anki-studio] modo private sem PIN: rode node scripts/configurar-pin.mjs no host.");
+  } else if (access === "error") {
+    console.error("[anki-studio] não consegui ler data/acesso.json: rotas protegidas vão responder 503.");
+  }
+  resumeTunnelIfEnabled(process.env.PORT ?? "3000", access === "ok");
   // Lembrete diário no celular: confere o horário a cada minuto.
   startReminderScheduler();
 }
