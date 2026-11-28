@@ -80,7 +80,7 @@ function load(): Settings {
     const session = readSessionKeys();
     const providerKeys = parsed.rememberKey ? parsed.providerKeys : session.providerKeys;
     const ttsKeys = parsed.rememberKey ? parsed.ttsKeys : session.ttsKeys;
-    const ankiKey = parsed.rememberKey ? parsed.ankiKey : session.ankiKey;
+    const ankiKey = parsed.rememberKey ? parsed.ankiKey : session.ankiKey || parsed.ankiKey;
     // Migração da primeira versão, que só tinha a chave da DeepSeek.
     const legacy = parsed.rememberKey ? parsed.apiKey : (safeGet(() => sessionStorage, LEGACY_SESSION_KEY) ?? "");
     if (legacy && !providerKeys.deepseek) providerKeys.deepseek = legacy;
@@ -96,6 +96,9 @@ function load(): Settings {
         Object.keys(parsed.ttsKeys).length > 0 ||
         parsed.ankiKey)
     ) {
+      if (ankiKey && ankiKey !== session.ankiKey) {
+        safeSet(() => sessionStorage, SESSION_KEY, JSON.stringify({ providerKeys, ttsKeys, ankiKey }));
+      }
       safeSet(
         () => localStorage,
         STORAGE_KEY,

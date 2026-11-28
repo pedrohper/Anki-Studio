@@ -15,6 +15,12 @@ O servidor encaminha as chaves de IA ou voz aos provedores escolhidos e processa
 
 O Compose aceita `ANKI_STUDIO_DATA_PATH`, `ANKI_STUDIO_UID`, `ANKI_STUDIO_GID`, `ANKI_STUDIO_PORT` e `ANKI_STUDIO_ENV_FILE` para definir o volume, o usuário, a porta local e o arquivo de variáveis. O usuário numérico deve ter acesso de leitura e escrita à pasta `data`. Use uma conta de serviço e mantenha o socket Docker fora do contêiner.
 
+Em manutenção local, `ANKI_STUDIO_LOCAL_HTTP=true` permite uma origem HTTP de loopback, por exemplo `http://127.0.0.1:3001`. Para chegar a essa implantação de outra máquina, use encaminhamento local por SSH para a mesma porta. Em produção com proxy HTTPS, habilite `ANKI_STUDIO_TRUSTED_IP_HEADER` somente quando o proxy remover e recriar esse cabeçalho.
+
+Ative `ANKI_STUDIO_TUNNEL_ENABLED` apenas em instalações privadas com origem HTTPS, caso você tenha optado pelo túnel interno. Instale previamente o `cloudflared` por um canal confiável e configure `ANKI_STUDIO_CLOUDFLARED_PATH` se necessário.
+
+A exportação `.apkg` aceita até 8 MiB de requisição e 5 MiB de mídia decodificada. Divida exportações maiores em lotes.
+
 ## Backup e restauração
 
 Faça backup com o serviço parado ou a partir de um snapshot consistente. Guarde o diretório `data` com permissões restritas e exclua os arquivos de sessão da cópia que retornará à produção. O arquivo de acesso e os dados de estudo são sensíveis. Guarde as variáveis de ambiente separadamente.

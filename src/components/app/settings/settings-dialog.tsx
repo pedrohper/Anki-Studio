@@ -23,6 +23,7 @@ import { KeyField } from "../llm/key-field";
 import { ModelPicker } from "../llm/model-picker";
 import { CostMeter, ProviderFacts } from "../llm/provider-facts";
 import { PhoneAccess } from "./phone-access";
+import { PrivacyNotice } from "./privacy-notice";
 import { ReminderSettings } from "./reminder-settings";
 import { TtsKeys } from "./tts-keys";
 import { UsagePanel } from "./usage-panel";
@@ -225,6 +226,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                 />
                 Lembrar as chaves neste navegador
               </Label>
+              <PrivacyNotice />
             </Section>
 
             <Separator />

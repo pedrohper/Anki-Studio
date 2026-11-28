@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { pinIsSet } from "@/lib/server/access-store";
+import { isTunnelEnabled } from "@/lib/server/deployment";
 import { errorResponse } from "@/lib/server/errors";
 import { requireSession } from "@/lib/server/guard";
 import { tunnelSnapshot } from "@/lib/server/tunnel";
@@ -17,6 +18,7 @@ export function GET(request: Request) {
         pinSet: pinIsSet(),
         // O PIN é criado no host; pelo site só dá para trocar (com sessão e PIN atual).
         manageable: true,
+        tunnelEnabled: isTunnelEnabled(),
         tunnel: tunnelSnapshot(),
         // O token do ngrok nunca sai do PC: o navegador só sabe se ele existe.
         config: {

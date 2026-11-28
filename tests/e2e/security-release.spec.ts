@@ -49,7 +49,7 @@ test("a página pública aplica CSP com nonce por resposta e bloqueia emoldurame
   expect(nonces[0]).not.toBe(nonces[1]);
 });
 
-test("compartilhar por POST redireciona sem incluir a anotação na URL", async ({ request, baseURL }) => {
+test("compartilhar por POST mantém a anotação fora da URL", async ({ request }) => {
   const title = "Aula de revisão";
   const note = "Resumo da aula de biologia";
   const link = "https://example.com/aula";
@@ -57,18 +57,12 @@ test("compartilhar por POST redireciona sem incluir a anotação na URL", async 
     multipart: { title, text: note, url: link },
     maxRedirects: 0,
   });
-  expect(response.status()).toBe(303);
-  const location = response.headers().location;
-  expect(location).toBeTruthy();
-  const destination = new URL(location, baseURL);
-  expect(destination.origin).toBe(baseURL);
-  const values = [decodeURIComponent(destination.pathname), decodeURIComponent(destination.hash)];
-  for (const [name, value] of destination.searchParams) values.push(name, value);
-  for (const value of values) {
-    expect(value).not.toContain(title);
-    expect(value).not.toContain(note);
-    expect(value).not.toContain(link);
-  }
+  expect(response.status()).toBe(200);
+  expect(response.headers().location).toBeUndefined();
+  expect(response.headers()["cache-control"]).toContain("no-store");
+  expect(new URL(response.url()).search).toBe("");
+  const html = load(await response.text());
+  expect(JSON.parse(html("#anki-share-payload").text())).toEqual({ title, text: note, url: link });
 });
 
 test("exportação pública aceita um baralho pequeno", async ({ request }) => {

@@ -49,7 +49,25 @@ test("pontos fracos: a IA agrupa os erros e gera reforço", async ({ page }) => 
 
 test("o que chega pelo Compartilhar do celular cai na captura rápida", async ({ page }) => {
   await mockBackend(page);
-  await page.goto("/?titulo=Aula&texto=Mitoc%C3%B4ndria%20produz%20ATP%20na%20respira%C3%A7%C3%A3o%20celular");
+  await page.goto("/");
+  await page.evaluate(() => {
+    const form = document.createElement("form");
+    form.method = "POST";
+    form.action = "/compartilhar";
+    form.enctype = "multipart/form-data";
+    for (const [key, value] of Object.entries({
+      title: "Aula",
+      text: "Mitocôndria produz ATP na respiração celular",
+    })) {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = key;
+      input.value = value;
+      form.append(input);
+    }
+    document.body.append(form);
+    form.submit();
+  });
   await expect(page.getByLabel("O que você aprendeu")).toHaveValue(
     "Aula\n\nMitocôndria produz ATP na respiração celular",
   );
@@ -62,7 +80,7 @@ test("configurações mostram o endereço e o QR code para o celular", async ({ 
   await page.goto("/");
   await page.getByRole("button", { name: "Configurações" }).click();
   await page.getByRole("tab", { name: "Celular" }).click();
-  await expect(page.getByTestId("lan-url")).toHaveText("http://192.168.100.10:3000");
+  await expect(page.getByTestId("lan-url")).toHaveText("https://anki.example.test");
   await expect(page.getByRole("img", { name: /QR code para abrir/ })).toBeVisible();
 });
 
@@ -81,12 +99,12 @@ test("gamificação: nível, semana e conquistas com comemoração", async ({ pa
   await expect(page.getByTestId("tier-lenda")).toContainText("Centenário");
 });
 
-test("configurações: criar PIN para o acesso fora de casa", async ({ page }) => {
+test("configurações: indica onde provisionar o PIN", async ({ page }) => {
   await mockBackend(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Configurações" }).click();
   await page.getByRole("tab", { name: "Celular" }).click();
-  await expect(page.getByTestId("create-pin")).toBeVisible();
+  await expect(page.getByText("Peça ao administrador para configurar o PIN no servidor.")).toBeVisible();
 });
 
 test("sem Anki: aviso na Início abre o passo a passo do AnkiConnect", async ({ page }) => {
@@ -106,9 +124,7 @@ test("sem Anki: aviso na Início abre o passo a passo do AnkiConnect", async ({ 
 test("healthcheck e página 404 customizada respondem corretamente", async ({ page, request }) => {
   const health = await request.get("/api/health");
   expect(health.status()).toBe(200);
-  const body = (await health.json()) as { status: string; version: string };
-  expect(body.status).toBe("ok");
-  expect(body.version).toBeTruthy();
+  expect(await health.json()).toEqual({ status: "ok" });
 
   await page.goto("/rota-que-nao-existe");
   await expect(page.getByRole("heading", { name: "Página não encontrada" })).toBeVisible();

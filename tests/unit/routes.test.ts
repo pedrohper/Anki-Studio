@@ -90,6 +90,7 @@ describe("rotas da API", () => {
 
   it("limita requisições por IP", async () => {
     vi.stubEnv("RATE_LIMIT_PER_MINUTE", "2");
+    vi.stubEnv("ANKI_STUDIO_TRUSTED_IP_HEADER", "x-forwarded-for");
     const headers = { "x-deepseek-key": "sk", "x-forwarded-for": "1.2.3.4" };
     expect((await generate(post(makeInput(), headers))).status).toBe(200);
     expect((await generate(post(makeInput(), headers))).status).toBe(200);

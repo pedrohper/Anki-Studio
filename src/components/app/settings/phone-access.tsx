@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { SmartphoneIcon, WifiIcon } from "lucide-react";
+import { GlobeIcon, SmartphoneIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAppConfig } from "@/hooks/use-studio";
@@ -11,8 +11,7 @@ import { QrImage } from "../common/qr-image";
 import { RemoteAccess } from "./remote-access";
 
 /**
- * Seção "Abrir no celular" das configurações: endereço do Wi-Fi com QR code,
- * dicas de firewall e o caminho para usar fora de casa com senha.
+ * Seção "Abrir no celular" das configurações, com o endereço HTTPS do Studio.
  */
 export function PhoneAccess({ open }: { open: boolean }) {
   const { data: config } = useAppConfig();
@@ -36,13 +35,13 @@ export function PhoneAccess({ open }: { open: boolean }) {
   return (
     <div className="grid gap-4">
       {isLoading ? (
-        <p className="text-muted-foreground text-sm">Procurando o endereço do PC na rede…</p>
+        <p className="text-muted-foreground text-sm">Carregando o endereço do Studio…</p>
       ) : current ? (
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <QrImage url={current.url} />
           <div className="grid min-w-0 gap-2 text-sm">
             <p className="flex items-center gap-1.5 font-medium">
-              <WifiIcon className="size-4 text-primary" /> No mesmo Wi-Fi do PC
+              <GlobeIcon className="size-4 text-primary" /> Endereço do Studio
             </p>
             <p className="text-muted-foreground">Aponte a câmera do celular para o QR ou digite:</p>
             <div className="flex items-center gap-1">
@@ -70,25 +69,13 @@ export function PhoneAccess({ open }: { open: boolean }) {
         </div>
       ) : (
         <p className="text-muted-foreground text-sm">
-          Não achei uma rede Wi-Fi/cabo ativa neste PC. Conecte-se a uma rede e reabra as configurações.
+          Configure um endereço HTTPS dedicado no servidor para abrir o Studio no celular.
         </p>
       )}
 
-      <details className="text-muted-foreground text-sm">
-        <summary className="cursor-pointer font-medium text-foreground">Não abriu no celular?</summary>
-        <ul className="mt-2 grid list-disc gap-1 pl-5">
-          <li>Use http:// (não https://) e confira se o celular está no mesmo Wi-Fi.</li>
-          <li>No Windows, deixe a rede como “Privada” (Configurações › Rede e Internet › Wi-Fi).</li>
-          <li>Na primeira vez, permita o Node.js no aviso do Firewall do Windows.</li>
-          <li>
-            Para instalar como app e usar o “Compartilhar”, o navegador exige https: ligue o acesso fora de casa abaixo.
-          </li>
-        </ul>
-      </details>
-
       <div className="grid gap-3 rounded-lg border bg-muted/30 p-3 text-sm">
         <p className="flex items-center gap-1.5 font-medium">
-          <SmartphoneIcon className="size-4 text-primary" /> Fora de casa (4G ou outra rede)
+          <SmartphoneIcon className="size-4 text-primary" /> Gerenciar acesso
         </p>
         <RemoteAccess open={open} />
       </div>

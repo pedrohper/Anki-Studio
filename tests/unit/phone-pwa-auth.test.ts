@@ -12,7 +12,6 @@ import { AUTH_COOKIE, isPublicPath, safeReturnPath } from "@/lib/server/auth";
 import { pickLanAddresses, portFromRequest } from "@/lib/server/network";
 import { resetPinGuard } from "@/lib/server/pin-guard";
 import { resetRateLimit } from "@/lib/server/rate-limit";
-import { cloudflaredDownloadUrl } from "@/lib/server/tunnel";
 import { composeSharedText } from "@/lib/shared/share";
 import { proxy } from "@/proxy";
 
@@ -97,12 +96,12 @@ describe("PIN no modo privado", () => {
 
   it("guarda só o hash do PIN e cada troca gera um segredo novo", () => {
     expect(pinIsSet()).toBe(false);
-    const first = savePin("1234");
+    const first = savePin("135792");
     expect(pinIsSet()).toBe(true);
-    expect(verifyPin("1234")).toBe(true);
+    expect(verifyPin("135792")).toBe(true);
     expect(verifyPin("4321")).toBe(false);
-    expect(readFileSync(path.join(dir, "acesso.json"), "utf8")).not.toContain("1234");
-    expect(savePin("98765")).not.toBe(first);
+    expect(readFileSync(path.join(dir, "acesso.json"), "utf8")).not.toContain("135792");
+    expect(savePin("864202")).not.toBe(first);
     expect(() => savePin("12a4")).toThrow();
     expect(() => savePin("123")).toThrow();
   });
@@ -142,7 +141,8 @@ describe("PIN no modo privado", () => {
   it.each(["ausente", "inacessível"])("mantém health público e retorna 503 com PIN %s", async (fileState) => {
     if (fileState === "inacessível") mkdirSync(path.join(dir, "acesso.json"));
     const health = await proxy(new NextRequest(`${origin}/api/health`));
-    expect(health.headers.get("x-middleware-next")).toBe("1");
+    expect(health.status).toBe(503);
+    expect(await health.json()).toEqual({ status: "unavailable" });
     const api = await proxy(new NextRequest(`${origin}/api/generate`, { method: "POST", headers: { origin } }));
     expect(api.status).toBe(503);
   });
@@ -163,7 +163,7 @@ describe("PIN no modo privado", () => {
 
     const page = await proxy(new NextRequest(`${origin}/?aba=1`));
     expect(page.status).toBe(307);
-    expect(page.headers.get("location")).toBe(`${origin}/entrar?voltar=${encodeURIComponent("/?aba=1")}`);
+    expect(page.headers.get("location")).toBe(`/entrar?voltar=${encodeURIComponent("/?aba=1")}`);
 
     const session = await login(json("/api/auth/login", { pin }));
     expect(session.status).toBe(200);
@@ -174,9 +174,9 @@ describe("PIN no modo privado", () => {
   });
 
   it("cada login bem-sucedido emite uma sessão exclusiva", async () => {
-    savePin("2468");
-    const first = await login(json("/api/auth/login", { pin: "2468" }));
-    const second = await login(json("/api/auth/login", { pin: "2468" }));
+    savePin("246864");
+    const first = await login(json("/api/auth/login", { pin: "246864" }));
+    const second = await login(json("/api/auth/login", { pin: "246864" }));
     expect([first.status, second.status]).toEqual([200, 200]);
     const cookies = [first, second].map((response) => response.headers.get("set-cookie")?.split(";")[0] ?? "");
     for (const cookie of cookies) expect(cookie).toMatch(new RegExp(`^${AUTH_COOKIE}=.+`));
@@ -184,27 +184,21 @@ describe("PIN no modo privado", () => {
   });
 
   it("login: PIN certo grava o cookie, errado dá 401", async () => {
-    savePin("1234");
-    const good = await login(json("/api/auth/login", { pin: "1234" }));
+    savePin("135792");
+    const good = await login(json("/api/auth/login", { pin: "135792" }));
     expect(good.status).toBe(200);
     const attributes = (good.headers.get("set-cookie") ?? "").toLowerCase().split(/; */).slice(1);
     expect(attributes).toEqual(expect.arrayContaining(["httponly", "secure"]));
     expect((await login(json("/api/auth/login", { pin: "9999" }))).status).toBe(401);
   });
 
-  it("10 erros seguidos travam o login, mesmo trocando de IP", async () => {
-    savePin("1234");
-    for (let i = 0; i < 10; i++) {
-      await login(json("/api/auth/login", { pin: "0000" }, "POST", { "x-forwarded-for": `9.9.9.${i}` }));
+  it("limita tentativas consecutivas do mesmo cliente na fronteira confiável", async () => {
+    vi.stubEnv("ANKI_STUDIO_TRUSTED_IP_HEADER", "x-forwarded-for");
+    savePin("135792");
+    const wrongPin = () => login(json("/api/auth/login", { pin: "024601" }));
+    for (let attempt = 0; attempt < 5; attempt++) {
+      expect((await wrongPin()).status).toBe(401);
     }
-    const locked = await login(json("/api/auth/login", { pin: "1234" }, "POST", { "x-forwarded-for": "8.8.8.8" }));
-    expect(locked.status).toBe(429);
-  });
-
-  it("o cloudflared é baixado do GitHub oficial da Cloudflare", () => {
-    expect(cloudflaredDownloadUrl("win32", "x64")).toMatch(
-      /^https:\/\/github\.com\/cloudflare\/cloudflared\/releases\/latest\/download\/cloudflared-windows-amd64\.exe$/,
-    );
-    expect(cloudflaredDownloadUrl("darwin", "arm64")).toBeNull();
+    expect((await wrongPin()).status).toBe(429);
   });
 });

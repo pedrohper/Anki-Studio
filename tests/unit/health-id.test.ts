@@ -3,20 +3,11 @@ import { GET as healthGet } from "@/app/api/health/route";
 import { createId } from "@/lib/shared/id";
 
 describe("health endpoint", () => {
-  it("retorna status ok com versão e timestamp", async () => {
+  it("retorna apenas a saúde pública", async () => {
     const response = await healthGet();
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    const body = (await response.json()) as {
-      status: string;
-      version: string;
-      uptimeSeconds: number;
-      timestamp: string;
-    };
-    expect(body.status).toBe("ok");
-    expect(body.version).toMatch(/^\d+\.\d+\.\d+/);
-    expect(body.uptimeSeconds).toBeGreaterThanOrEqual(0);
-    expect(Date.parse(body.timestamp)).not.toBeNaN();
+    expect(await response.json()).toEqual({ status: "ok" });
   });
 });
 

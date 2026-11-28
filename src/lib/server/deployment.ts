@@ -88,6 +88,12 @@ export function secureCookies(env: NodeJS.ProcessEnv = process.env): boolean {
   return isProduction(env);
 }
 
+export function isTunnelEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (!isPrivateMode(env) || !flag(env.ANKI_STUDIO_TUNNEL_ENABLED)) return false;
+  const config = canonicalOriginConfig(env);
+  return Boolean(config.ok && config.origin?.startsWith("https:"));
+}
+
 /** Link do túnel que este servidor abriu (estado interno, não vem da requisição). */
 function activeTunnelOrigin(): string | null {
   const tunnel = (globalThis as { __ankiTunnel?: { status?: string; url?: string | null } }).__ankiTunnel;
@@ -105,7 +111,7 @@ export function allowedOrigins(env: NodeJS.ProcessEnv = process.env): string[] {
   const config = canonicalOriginConfig(env);
   if (!config.ok) return [];
   const list = config.origin ? [config.origin] : [];
-  const tunnel = activeTunnelOrigin();
+  const tunnel = isTunnelEnabled(env) ? activeTunnelOrigin() : null;
   if (tunnel && !list.includes(tunnel)) list.push(tunnel);
   return list;
 }

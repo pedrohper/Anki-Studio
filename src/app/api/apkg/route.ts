@@ -9,8 +9,8 @@ export const runtime = "nodejs";
 export const maxDuration = 30;
 
 /** Teto do corpo (antes do parse) e da mídia somada depois de decodificada. */
-const MAX_BODY_BYTES = 40 * 1024 * 1024;
-const MAX_MEDIA_TOTAL_BYTES = 25 * 1024 * 1024;
+const MAX_BODY_BYTES = 8 * 1024 * 1024;
+const MAX_MEDIA_TOTAL_BYTES = 5 * 1024 * 1024;
 /** Política de mídia: só áudio e imagem comuns (nada de HTML, SVG ou executável). */
 const MEDIA_EXTENSION = /\.(mp3|ogg|oga|opus|wav|m4a|aac|png|jpe?g|gif|webp)$/i;
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;

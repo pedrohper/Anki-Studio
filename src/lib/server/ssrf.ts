@@ -247,6 +247,7 @@ function decoded(response: IncomingMessage): Readable {
 /** Lê até maxBytes (depois de descomprimir); o excedente é descartado. */
 async function readLimited(response: IncomingMessage, maxBytes: number): Promise<Buffer> {
   const stream = decoded(response);
+  if (stream !== response) response.on("error", (error) => stream.destroy(error));
   const chunks: Buffer[] = [];
   let size = 0;
   try {

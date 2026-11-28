@@ -59,8 +59,8 @@ describe("lembrete diário", () => {
   it("manda uma vez por dia, só depois do horário, e tira aparelhos que saíram", async () => {
     vapidPublicKey();
     updateReminder({ time: "19:00" });
-    addDevice(subscription("https://push.example/celular"), "Android · Chrome");
-    addDevice(subscription("https://push.example/saiu"), "Antigo");
+    addDevice(subscription("https://fcm.googleapis.com/fcm/send/celular"), "Android · Chrome");
+    addDevice(subscription("https://fcm.googleapis.com/fcm/send/saiu"), "Antigo");
 
     await reminderTick(new Date(2026, 8, 27, 18, 59));
     expect(sent).toHaveLength(0);
@@ -78,7 +78,7 @@ describe("lembrete diário", () => {
 
   it("desligado não manda nada", async () => {
     vapidPublicKey();
-    addDevice(subscription("https://push.example/celular"), "x");
+    addDevice(subscription("https://fcm.googleapis.com/fcm/send/celular"), "x");
     updateReminder({ enabled: false });
     await reminderTick(new Date(2026, 8, 27, 20, 0));
     expect(sent).toHaveLength(0);

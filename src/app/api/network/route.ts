@@ -1,23 +1,18 @@
-import { networkInterfaces } from "node:os";
 import { NextResponse } from "next/server";
+import { canonicalOriginConfig } from "@/lib/server/deployment";
 import { errorResponse } from "@/lib/server/errors";
 import { requireSession } from "@/lib/server/guard";
-import { pickLanAddresses } from "@/lib/server/network";
 
 export const dynamic = "force-dynamic";
 
-/**
- * Endereços da rede local (Wi-Fi) para abrir o app no celular. Só no modo
- * private, com sessão. A porta é a do servidor (nunca deduzida do Host).
- */
+/** Endereço canônico HTTPS que pode ser compartilhado com outros aparelhos. */
 export function GET(request: Request) {
   try {
     requireSession(request);
-    const port = process.env.PORT ?? "3000";
-    return NextResponse.json(
-      { addresses: pickLanAddresses(networkInterfaces(), port) },
-      { headers: { "cache-control": "no-store" } },
-    );
+    const config = canonicalOriginConfig();
+    const origin = config.ok && config.origin?.startsWith("https:") ? new URL(config.origin) : null;
+    const addresses = origin ? [{ ip: origin.hostname, url: origin.origin, label: "HTTPS" }] : [];
+    return NextResponse.json({ addresses }, { headers: { "cache-control": "no-store" } });
   } catch (error) {
     return errorResponse(error);
   }

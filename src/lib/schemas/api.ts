@@ -154,6 +154,7 @@ export type TunnelSnapshot = z.infer<typeof tunnelSnapshotSchema>;
 export const accessStatusSchema = z.object({
   pinSet: z.boolean(),
   manageable: z.boolean(),
+  tunnelEnabled: z.boolean().default(false),
   tunnel: tunnelSnapshotSchema,
   config: z
     .object({ provider: tunnelProviderSchema, hasNgrokToken: z.boolean(), ngrokDomain: z.string() })

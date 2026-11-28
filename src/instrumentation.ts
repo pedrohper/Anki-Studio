@@ -8,7 +8,7 @@
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.VERCEL) return;
-  const { deploymentHealth } = await import("./lib/server/deployment");
+  const { deploymentHealth, isTunnelEnabled } = await import("./lib/server/deployment");
   const health = deploymentHealth();
   if (!health.ok) {
     console.error(`[anki-studio] configuração inválida (${health.reason}): o servidor vai responder 503.`);
@@ -27,7 +27,8 @@ export async function register() {
   } else if (access === "error") {
     console.error("[anki-studio] não consegui ler data/acesso.json: rotas protegidas vão responder 503.");
   }
-  resumeTunnelIfEnabled(process.env.PORT ?? "3000", access === "ok");
+  if (access !== "ok") return;
+  if (isTunnelEnabled()) resumeTunnelIfEnabled(process.env.PORT ?? "3000", true);
   // Lembrete diário no celular: confere o horário a cada minuto.
   startReminderScheduler();
 }

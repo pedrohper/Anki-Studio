@@ -72,7 +72,7 @@ export async function mockBackend(
   );
   await page.route("**/api/network", (route) =>
     route.fulfill({
-      json: { addresses: [{ ip: "192.168.100.10", url: "http://192.168.100.10:3000", label: "Wi-Fi" }] },
+      json: { addresses: [{ ip: "anki.example.test", url: "https://anki.example.test", label: "HTTPS" }] },
     }),
   );
   await page.route("**/api/models", (route) => route.fulfill({ json: { models: ["modelo-a", "modelo-b"] } }));

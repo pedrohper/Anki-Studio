@@ -66,18 +66,6 @@ export function tunnelSnapshot(): TunnelSnapshot {
 
 // ---------- Cloudflare ----------
 
-/**
- * Página oficial de download do cloudflared para este sistema (só informativa:
- * o app nunca baixa nem executa binário baixado; quem instala é o operador).
- */
-export function cloudflaredDownloadUrl(platform = process.platform, arch = process.arch): string | null {
-  const base = "https://github.com/cloudflare/cloudflared/releases/latest/download/";
-  if (platform === "win32") return `${base}cloudflared-windows-amd64.exe`;
-  if (platform === "linux" && arch === "x64") return `${base}cloudflared-linux-amd64`;
-  if (platform === "linux" && arch === "arm64") return `${base}cloudflared-linux-arm64`;
-  return null;
-}
-
 /** Onde instaladores oficiais (apt, brew, snap, msi) colocam o cloudflared. */
 const KNOWN_LOCATIONS =
   process.platform === "win32"

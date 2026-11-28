@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,7 +9,9 @@ import { studyPlanSchema } from "@/lib/schemas/card";
 import type { ReviewDraft } from "@/lib/schemas/review-draft";
 import type { FeedbackEvent, HistoryEntry } from "@/lib/schemas/storage";
 import { savePin } from "@/lib/server/access-store";
+import { AUTH_COOKIE } from "@/lib/server/auth";
 import { resetDataStoreCache, runStoreOp } from "@/lib/server/data-store";
+import { createSession } from "@/lib/server/session-store";
 import { plan } from "../e2e/mocks";
 
 const tabs = createDefaultTabs();
@@ -26,6 +28,14 @@ const history = (id: string, front = "Pergunta"): HistoryEntry => ({
   createdAt: "2026-01-01",
 });
 const feedback = (id: string, tabId: string): FeedbackEvent => ({ id, tabId, kind: "kept", createdAt: "2026-01-01" });
+
+function storeRequest(body: unknown, token: string) {
+  return new Request("https://studio.example/api/store", {
+    method: "POST",
+    headers: { origin: "https://studio.example", cookie: `${AUTH_COOKIE}=${token}` },
+    body: JSON.stringify(body),
+  });
+}
 
 describe("dados guardados no PC", () => {
   let dir: string;
@@ -78,7 +88,8 @@ describe("dados guardados no PC", () => {
   });
 
   it("valida e persiste um rascunho por aba no JSON compartilhado", async () => {
-    savePin("2468");
+    savePin("246864");
+    const { token } = createSession();
     const review = createReview(studyPlanSchema.parse(plan), {
       sourceLabel: "Aula",
       mode: "material",
@@ -99,13 +110,7 @@ describe("dados guardados no PC", () => {
       },
     };
     const other = { ...draft, id: "ingles-i1" };
-    const call = (body: Record<string, unknown>) =>
-      store(
-        new Request("https://studio.example/api/store", {
-          method: "POST",
-          body: JSON.stringify({ store: "reviewDrafts", ...body }),
-        }),
-      );
+    const call = (body: Record<string, unknown>) => store(storeRequest({ store: "reviewDrafts", ...body }, token));
     const get = async (key: string) => {
       const response = await call({ op: "get", key });
       expect(response.status).toBe(200);
@@ -147,29 +152,33 @@ describe("dados guardados no PC", () => {
   });
 
   it("não expõe um lote inválido nem uma gravação que falhou no disco", async () => {
-    savePin("2468");
-    const badBatch = new Request("https://studio.example/api/store", {
-      method: "POST",
-      body: JSON.stringify({ op: "putMany", store: "history", values: [history("1"), { id: "incompleto" }] }),
-    });
+    savePin("246864");
+    const { token } = createSession();
+    const badBatch = storeRequest(
+      { op: "putMany", store: "history", values: [history("1"), { id: "incompleto" }] },
+      token,
+    );
     expect((await store(badBatch)).status).toBe(400);
     expect(await runStoreOp({ op: "getAll", store: "history" })).toEqual([]);
 
     await runStoreOp({ op: "put", store: "history", value: history("1") });
-    const temp = path.join(dir, "estudio", "history.json.tmp");
-    mkdirSync(temp);
+    const target = path.join(dir, "estudio", "history.json");
+    const backup = `${target}.backup`;
+    renameSync(target, backup);
+    mkdirSync(target);
     await expect(runStoreOp({ op: "put", store: "history", value: history("2") })).rejects.toThrow();
     expect(await runStoreOp({ op: "getAll", store: "history" })).toEqual([history("1")]);
-    rmSync(temp, { recursive: true });
+    rmSync(target, { recursive: true });
+    renameSync(backup, target);
     await runStoreOp({ op: "put", store: "history", value: history("2") });
     resetDataStoreCache();
     expect(await runStoreOp({ op: "getAll", store: "history" })).toEqual([history("1"), history("2")]);
   });
 
   it("a rota recusa loja desconhecida no modo privado", async () => {
-    savePin("2468");
-    const call = (body: unknown) =>
-      store(new Request("https://studio.example/api/store", { method: "POST", body: JSON.stringify(body) }));
+    savePin("246864");
+    const { token } = createSession();
+    const call = (body: unknown) => store(storeRequest(body, token));
     expect((await call({ op: "getAll", store: "segredos" })).status).toBe(400);
     expect((await call({ op: "getAll", store: "tabs" })).status).toBe(200);
   });

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ApiError, errorResponse, readJson } from "@/lib/server/errors";
-import { requireSession } from "@/lib/server/guard";
+import { requireTunnelSession } from "@/lib/server/guard";
 import { startTunnel, tunnelSnapshot } from "@/lib/server/tunnel";
 import { normalizeDomain, tunnelProviderSchema, writeTunnelConfig } from "@/lib/server/tunnel-config";
 
@@ -20,7 +20,7 @@ const bodySchema = z.object({
 /** Escolhe Cloudflare (link muda) ou ngrok (link fixo). Se estiver ligado, religa com a escolha nova. */
 export async function POST(request: Request) {
   try {
-    requireSession(request);
+    requireTunnelSession(request);
     const body = await readJson(request, bodySchema, { maxBytes: 4_096 });
     const domain = body.ngrokDomain === undefined ? undefined : normalizeDomain(body.ngrokDomain);
     if (domain && !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) {

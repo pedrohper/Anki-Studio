@@ -1,6 +1,6 @@
 import "server-only";
 import { accessState } from "./access-store";
-import { deploymentHealth, isAllowedOrigin, isPrivateMode } from "./deployment";
+import { deploymentHealth, isAllowedOrigin, isPrivateMode, isTunnelEnabled } from "./deployment";
 import { getEnv } from "./env";
 import { ApiError } from "./errors";
 import { enforceRateLimit } from "./rate-limit";
@@ -63,4 +63,9 @@ export function requireSession(request: Request) {
   if (!validateSession(sessionTokenFrom(request))) {
     throw new ApiError(401, "Digite o PIN do Anki Studio para continuar.", "unauthorized");
   }
+}
+
+export function requireTunnelSession(request: Request) {
+  requireSession(request);
+  if (!isTunnelEnabled()) throw new ApiError(404, "Túnel desabilitado neste servidor.", "not_available");
 }

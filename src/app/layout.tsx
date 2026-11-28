@@ -1,15 +1,11 @@
+import { GeistMono } from "geist/font/mono";
+import { GeistSans } from "geist/font/sans";
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import { headers } from "next/headers";
-import { ThemeProvider } from "next-themes";
 import { PwaRegister } from "@/components/app/common/pwa-register";
-import { PrivacyNotice } from "@/components/app/settings/privacy-notice";
 import { readCspNonce } from "@/lib/server/security-headers";
 import { Providers } from "./providers";
 import "./globals.css";
-
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 const description =
   "Crie abas de estudo personalizadas, transforme PDFs, links, vídeos e listas de palavras em flashcards com a IA que preferir e envie direto para o Anki.";
@@ -45,15 +41,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html
       lang="pt-BR"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${GeistSans.variable} ${GeistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-background text-foreground">
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange nonce={nonce}>
-          <Providers>
-            {children}
-            <PrivacyNotice variant="footer" />
-          </Providers>
-        </ThemeProvider>
+        <Providers nonce={nonce}>{children}</Providers>
         <PwaRegister />
       </body>
     </html>

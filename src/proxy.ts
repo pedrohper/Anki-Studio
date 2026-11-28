@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { accessState } from "@/lib/server/access-store";
 import { AUTH_COOKIE, isPublicPath } from "@/lib/server/auth";
 import { deploymentHealth, isAllowedOrigin } from "@/lib/server/deployment";
+import { buildContentSecurityPolicy, CSP_NONCE_HEADER, generateCspNonce } from "@/lib/server/security-headers";
 import { validateSession } from "@/lib/server/session-store";
 
 /**
@@ -18,7 +19,7 @@ import { validateSession } from "@/lib/server/session-store";
 const PRIVATE_ONLY_API = /^\/api\/(access|anki|network|reminder|store|auth)(\/|$)/;
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 /** Teto de corpo antes de chegar às rotas (cada rota ainda aplica o seu). */
-const MAX_BODY_BYTES = 48 * 1024 * 1024;
+const MAX_BODY_BYTES = 8 * 1024 * 1024;
 
 const noStore = { "cache-control": "no-store" };
 
@@ -50,6 +51,20 @@ function bodyTooLarge(request: NextRequest): boolean {
   return Boolean(declared && /^\d+$/.test(declared) && Number(declared) > MAX_BODY_BYTES);
 }
 
+function allow(request: NextRequest, privateMode = false) {
+  const nonce = generateCspNonce();
+  const policy = buildContentSecurityPolicy(nonce, process.env.NODE_ENV === "development");
+  const headers = new Headers(request.headers);
+  headers.delete("content-security-policy-report-only");
+  headers.set(CSP_NONCE_HEADER, nonce);
+  headers.set("content-security-policy", policy);
+
+  const response = NextResponse.next({ request: { headers } });
+  response.headers.set("content-security-policy", policy);
+  if (privateMode) response.headers.set("cache-control", "private, no-store");
+  return response;
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const isApi = pathname.startsWith("/api/");
@@ -64,7 +79,7 @@ export async function proxy(request: NextRequest) {
 
   if (deployment.mode === "public") {
     if (PRIVATE_ONLY_API.test(pathname)) return apiError(404, "Recurso indisponível neste servidor.", "not_available");
-    return NextResponse.next();
+    return allow(request);
   }
 
   // ---------- private ----------
@@ -86,7 +101,7 @@ export async function proxy(request: NextRequest) {
         access.status === "missing" ? "not_provisioned" : "access_unavailable",
       );
     }
-    return NextResponse.next();
+    return allow(request, true);
   }
 
   if (access.status === "error") return unavailable(pathname, "access_unavailable");
@@ -101,7 +116,7 @@ export async function proxy(request: NextRequest) {
   } catch {
     return unavailable(pathname, "access_unavailable");
   }
-  if (valid) return NextResponse.next();
+  if (valid) return allow(request, true);
 
   if (isApi) return apiError(401, "Digite o PIN do Anki Studio para continuar.", "unauthorized");
   return redirectToLogin(pathname, search);
