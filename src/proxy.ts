@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { accessState } from "@/lib/server/access-store";
 import { AUTH_COOKIE, isPublicPath } from "@/lib/server/auth";
-import { deploymentHealth, isAllowedOrigin } from "@/lib/server/deployment";
+import { allowedOrigins, deploymentHealth, isAllowedOrigin, isLoopbackHost } from "@/lib/server/deployment";
 import { buildContentSecurityPolicy, CSP_NONCE_HEADER, generateCspNonce } from "@/lib/server/security-headers";
 import { validateSession } from "@/lib/server/session-store";
 
@@ -40,10 +40,20 @@ function health(ok: boolean) {
   return NextResponse.json({ status: ok ? "ok" : "unavailable" }, { status: ok ? 200 : 503, headers: noStore });
 }
 
-/** Redirecionamento relativo: não depende de Host nem de headers encaminhados. */
-function redirectToLogin(pathname: string, search: string) {
+/** O Next precisa de uma URL absoluta. Use somente origens já autorizadas. */
+function redirectToLogin(request: NextRequest) {
+  const { pathname, search, hostname, origin: requestOrigin } = request.nextUrl;
+  const origins = allowedOrigins();
+  const host = request.headers.get("host");
+  const origin =
+    origins.find((candidate) => new URL(candidate).host === host) ??
+    origins[0] ??
+    (isLoopbackHost(hostname) ? requestOrigin : undefined);
+  if (!origin) return unavailable(pathname, "misconfigured");
   const back = pathname === "/" && !search ? "" : `?voltar=${encodeURIComponent(pathname + search)}`;
-  return new NextResponse(null, { status: 307, headers: { location: `/entrar${back}`, ...noStore } });
+  const response = NextResponse.redirect(new URL(`/entrar${back}`, origin), 307);
+  response.headers.set("cache-control", noStore["cache-control"]);
+  return response;
 }
 
 function bodyTooLarge(request: NextRequest): boolean {
@@ -66,7 +76,7 @@ function allow(request: NextRequest, privateMode = false) {
 }
 
 export async function proxy(request: NextRequest) {
-  const { pathname, search } = request.nextUrl;
+  const { pathname } = request.nextUrl;
   const isApi = pathname.startsWith("/api/");
   const deployment = deploymentHealth();
 
@@ -107,7 +117,7 @@ export async function proxy(request: NextRequest) {
   if (access.status === "error") return unavailable(pathname, "access_unavailable");
   if (access.status === "missing") {
     if (isApi) return apiError(503, "O PIN ainda não foi configurado no servidor.", "not_provisioned");
-    return redirectToLogin(pathname, search);
+    return redirectToLogin(request);
   }
 
   let valid = false;
@@ -119,7 +129,7 @@ export async function proxy(request: NextRequest) {
   if (valid) return allow(request, true);
 
   if (isApi) return apiError(401, "Digite o PIN do Anki Studio para continuar.", "unauthorized");
-  return redirectToLogin(pathname, search);
+  return redirectToLogin(request);
 }
 
 export const config = {

@@ -164,7 +164,7 @@ describe("PIN no modo privado", () => {
 
     const page = await proxy(new NextRequest(`${origin}/?aba=1`));
     expect(page.status).toBe(307);
-    expect(page.headers.get("location")).toBe(`/entrar?voltar=${encodeURIComponent("/?aba=1")}`);
+    expect(page.headers.get("location")).toBe(`${origin}/entrar?voltar=${encodeURIComponent("/?aba=1")}`);
 
     const session = await login(json("/api/auth/login", { pin }));
     expect(session.status).toBe(200);
