@@ -1,5 +1,6 @@
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { isHostedMode } from "./deployment";
 import { ApiError } from "./errors";
 
 /**
@@ -14,8 +15,7 @@ import { ApiError } from "./errors";
  * Não existe estado parcial a desfazer: as rotas de IA não gravam nada no
  * servidor (o plano só volta ao navegador quando todas as partes terminam).
  *
- * Fora da Vercel (PC de casa, Docker) não há prazo: o comportamento do modo
- * private continua o mesmo de antes.
+ * O hosted também tem prazo fora da Vercel, para limitar reservas e custo.
  *
  * Limites de duração na Vercel com fluid compute (docs de nov/2026):
  * Hobby 300s (padrão e máximo); Pro/Enterprise 300s por padrão, até 800s.
@@ -66,7 +66,7 @@ export function withDeadline(
   env: NodeJS.ProcessEnv = process.env,
 ) {
   return (request: Request) => {
-    if (!hasPlatformDeadline(env)) return handler(request);
+    if (!hasPlatformDeadline(env) && !isHostedMode(env)) return handler(request);
     return storage.run(AbortSignal.timeout(deadlineBudgetMs(maxDurationSeconds)), () => handler(request));
   };
 }

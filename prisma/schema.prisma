@@ -1,7 +1,7 @@
 // Banco do modo hosted (plano Pro): contas (Better Auth), assinaturas (Paddle)
 // e o razão de créditos. Os modos public e private não usam banco.
 //
-// Gerar o cliente: pnpm prisma generate (roda sozinho no postinstall).
+// Gerar o cliente: pnpm prisma generate (também roda no dev, typecheck e build).
 // Nova migração: pnpm prisma migrate dev --name <nome> (precisa de DATABASE_URL).
 
 generator client {
@@ -16,17 +16,18 @@ datasource db {
 // ---------- Better Auth (formato do adaptador Prisma) ----------
 
 model User {
-  id            String         @id
+  id            String            @id
   name          String
-  email         String         @unique
-  emailVerified Boolean        @default(false)
+  email         String            @unique
+  emailVerified Boolean           @default(false)
   image         String?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
   sessions      Session[]
   accounts      Account[]
   subscriptions Subscription[]
   ledger        CreditLedger[]
+  checkouts     BillingCheckout[]
 
   @@map("user")
 }
@@ -117,6 +118,8 @@ model Subscription {
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
+  paidPeriods PaidPeriod[]
+
   @@index([userId])
   @@map("subscription")
 }
@@ -134,24 +137,35 @@ enum LedgerKind {
   expire
 }
 
-/// Razão de créditos: só recebe inserções (um gatilho no banco recusa UPDATE).
+/// Razão de créditos: só recebe inserções (um gatilho no banco protege as linhas).
 /// Saldo = soma de amount.
 model CreditLedger {
-  id             String     @id @default(cuid())
-  userId         String
-  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  kind           LedgerKind
-  amount         Int
+  id                 String     @id @default(cuid())
+  sequence           BigInt     @unique @default(autoincrement())
+  userId             String
+  user               User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind               LedgerKind
+  amount             Int
   /// generate, generatePremium, weakSpots, review, trial, subscription, expire…
-  reason         String
+  reason             String
+  /// Parcela de amount que pertence à mensalidade.
+  subscriptionAmount Int        @default(0)
+  /// Recarga da qual saiu a reserva, para devolver só créditos ainda válidos.
+  grantKey           String?
+  /// Prova da geração ou ID da geração usado por uma revisão.
+  reviewMaterial     String?
+  reviewCards        String[]   @default([])
+  reviewOf           String?
   /// Id da chamada de IA que agrupa reserve/settle/refund.
-  requestId      String?
+  requestId          String?
   /// Chave única de idempotência (ex.: reserve:<requestId>, grant:<assinatura>:<início do mês>).
-  idempotencyKey String     @unique
-  createdAt      DateTime   @default(now())
+  idempotencyKey     String     @unique
+  createdAt          DateTime   @default(now())
 
+  @@unique([requestId, kind])
   @@index([userId, createdAt])
-  @@index([requestId])
+  @@index([userId, reviewMaterial, createdAt])
+  @@index([reviewOf])
   @@map("credit_ledger")
 }
 
@@ -173,4 +187,49 @@ model HostedSpend {
   updatedAt DateTime @updatedAt
 
   @@map("hosted_spend")
+}
+
+/// Marcador independente da conta, para não repetir o teste após sua exclusão.
+model TrialClaim {
+  emailHash String @id
+
+  @@map("trial_claim")
+}
+
+/// Transação criada pelo servidor; vincula o checkout à conta e ao cliente da Paddle.
+model BillingCheckout {
+  id         String          @id
+  userId     String
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customerId String
+  priceId    String
+  interval   BillingInterval
+  currency   Currency
+  url        String?
+  open       Boolean         @default(true)
+
+  @@index([userId, open])
+  @@map("billing_checkout")
+}
+
+/// Janelas UTC por conta, compartilhadas entre instâncias.
+model HostedRate {
+  key         String   @id
+  minuteStart DateTime
+  minuteCount Int
+  dayStart    DateTime
+  dayCount    Int
+
+  @@map("hosted_rate")
+}
+
+/// Janela confirmada por transaction.completed, separada do estado da assinatura.
+model PaidPeriod {
+  paddleSubscriptionId String
+  subscription         Subscription @relation(fields: [paddleSubscriptionId], references: [paddleSubscriptionId], onDelete: Cascade)
+  startsAt             DateTime
+  endsAt               DateTime
+
+  @@id([paddleSubscriptionId, startsAt])
+  @@map("paid_period")
 }

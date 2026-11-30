@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { BillingInterval, Currency } from "@/lib/billing/plans";
 import { type ProviderId, providerIdSchema } from "@/lib/llm/providers";
-import { isHostedMode } from "../deployment";
+import { isHostedMode, isLoopbackHost } from "../deployment";
 import { ApiError } from "../errors";
 
 /**
@@ -66,7 +66,7 @@ const modelListSchema = z
   });
 
 const hostedEnvSchema = z.object({
-  DATABASE_URL: required,
+  DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/ }),
   BETTER_AUTH_SECRET: z.string().trim().min(32),
   BETTER_AUTH_URL: z.url({ protocol: /^https?$/ }),
   GOOGLE_CLIENT_ID: z.string().trim().optional(),
@@ -124,21 +124,41 @@ export function parseHostedConfig(source: NodeJS.ProcessEnv = process.env): Host
   const env = parsed.data;
   const missing: string[] = [];
 
-  // Google é opcional, mas pela metade não vale.
-  if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)) {
-    missing.push(env.GOOGLE_CLIENT_ID ? "GOOGLE_CLIENT_SECRET" : "GOOGLE_CLIENT_ID");
-  }
+  const production = source.NODE_ENV === "production";
+  if ((production || env.GOOGLE_CLIENT_SECRET) && !env.GOOGLE_CLIENT_ID) missing.push("GOOGLE_CLIENT_ID");
+  if ((production || env.GOOGLE_CLIENT_ID) && !env.GOOGLE_CLIENT_SECRET) missing.push("GOOGLE_CLIENT_SECRET");
+  const origin = new URL(env.BETTER_AUTH_URL);
+  if (
+    origin.username ||
+    origin.password ||
+    origin.href !== `${origin.origin}/` ||
+    (origin.protocol !== "https:" && !isLoopbackHost(origin.hostname))
+  )
+    missing.push("BETTER_AUTH_URL");
   // Em produção o link de login precisa sair por e-mail de verdade.
-  if (source.NODE_ENV === "production" && !env.RESEND_API_KEY) missing.push("RESEND_API_KEY");
+  if (production && !env.RESEND_API_KEY) missing.push("RESEND_API_KEY");
 
   const serverKeys: Partial<Record<ProviderId, string>> = {};
   for (const [provider, variable] of Object.entries(KEY_VARIABLE) as Array<[ProviderId, string]>) {
     const value = env[variable as keyof typeof env];
     if (typeof value === "string" && !PLACEHOLDERS.has(value.trim())) serverKeys[provider] = value.trim();
   }
-  const models = env.HOSTED_MODELS?.length ? env.HOSTED_MODELS : [{ provider: "deepseek" as const, model: env.DEEPSEEK_MODEL }];
+  const models = env.HOSTED_MODELS?.length
+    ? env.HOSTED_MODELS
+    : [{ provider: "deepseek" as const, model: env.DEEPSEEK_MODEL }];
   for (const { provider } of models) {
     if (!serverKeys[provider]) missing.push(KEY_VARIABLE[provider as Exclude<ProviderId, "ollama">]);
+  }
+  const prices = {
+    month_USD: env.PADDLE_PRICE_PRO_MONTH_USD,
+    year_USD: env.PADDLE_PRICE_PRO_YEAR_USD,
+    month_BRL: env.PADDLE_PRICE_PRO_MONTH_BRL,
+    year_BRL: env.PADDLE_PRICE_PRO_YEAR_BRL,
+  };
+  for (const [key, price] of Object.entries(prices)) {
+    if (Object.values(prices).filter((entry) => entry === price).length !== 1) {
+      missing.push(`PADDLE_PRICE_PRO_${key.toUpperCase()}`);
+    }
   }
   if (missing.length) return { ok: false, missing: [...new Set(missing)].sort() };
 
@@ -146,7 +166,7 @@ export function parseHostedConfig(source: NodeJS.ProcessEnv = process.env): Host
     ok: true,
     config: {
       databaseUrl: env.DATABASE_URL,
-      appOrigin: new URL(env.BETTER_AUTH_URL).origin,
+      appOrigin: origin.origin,
       authSecret: env.BETTER_AUTH_SECRET,
       google:
         env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
@@ -157,12 +177,7 @@ export function parseHostedConfig(source: NodeJS.ProcessEnv = process.env): Host
         apiKey: env.PADDLE_API_KEY,
         webhookSecret: env.PADDLE_WEBHOOK_SECRET,
         environment: env.PADDLE_ENV,
-        prices: {
-          month_USD: env.PADDLE_PRICE_PRO_MONTH_USD,
-          year_USD: env.PADDLE_PRICE_PRO_YEAR_USD,
-          month_BRL: env.PADDLE_PRICE_PRO_MONTH_BRL,
-          year_BRL: env.PADDLE_PRICE_PRO_YEAR_BRL,
-        },
+        prices,
       },
       dailySpendLimitUsd: env.HOSTED_DAILY_SPEND_LIMIT_USD,
       perUserPerMinute: env.HOSTED_USER_PER_MINUTE,

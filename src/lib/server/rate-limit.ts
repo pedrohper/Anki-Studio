@@ -80,7 +80,7 @@ function record(key: string, limit: number, windowMs: number, now: number) {
   prune(now, windowMs);
 }
 
-function tooMany(seconds: number): ApiError {
+export function tooMany(seconds: number): ApiError {
   return new ApiError(429, `Muitas requisições. Tente de novo em ${seconds}s.`, "rate_limited");
 }
 
@@ -116,37 +116,6 @@ export function enforceRateLimit(category: string, request: Request, rule: RateL
   const wait = Math.max(...keys.map(([key, limit]) => retryAfter(key, limit, windowMs, now)));
   if (wait > 0) throw tooMany(wait);
   for (const [key, limit] of keys) record(key, limit, windowMs, now);
-}
-
-export interface KeyedLimit {
-  key: string;
-  limit: number;
-  windowMs: number;
-}
-
-/**
- * Limites com chave própria (ex.: por conta no modo hosted, por minuto e por
- * dia). Confere todos antes de contar, como enforceRateLimit, e depois consulta
- * o armazenamento durável, se houver.
- */
-export async function enforceKeyedLimits(limits: KeyedLimit[], now = Date.now()): Promise<void> {
-  const wait = Math.max(0, ...limits.map(({ key, limit, windowMs }) => retryAfter(key, limit, windowMs, now)));
-  if (wait > 0) throw tooMany(wait);
-  for (const { key, limit, windowMs } of limits) record(key, limit, windowMs, now);
-  const store = durableStore;
-  if (!store) return;
-  let results: RateLimitHit[];
-  try {
-    results = await Promise.all(limits.map(({ key, limit, windowMs }) => store.hit(key, limit, windowMs)));
-  } catch (error) {
-    console.warn(
-      "[rate-limit] armazenamento durável indisponível:",
-      error instanceof Error ? error.name : typeof error,
-    );
-    return;
-  }
-  const blocked = results.filter((result) => !result.allowed);
-  if (blocked.length) throw tooMany(Math.max(1, ...blocked.map((result) => Math.ceil(result.retryAfterSeconds))));
 }
 
 // ---------- armazenamento durável (opcional) ----------

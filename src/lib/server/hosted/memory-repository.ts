@@ -1,100 +1,125 @@
 import "server-only";
-import type {
-  BillingRepository,
-  LedgerEntry,
-  LedgerKind,
-  LedgerTx,
-  SubscriptionRecord,
+import {
+  type BillingRepository,
+  type BillingTx,
+  type CheckoutRecord,
+  type LedgerEntry,
+  type PaidPeriod,
+  rateDecision,
+  type SubscriptionRecord,
 } from "./repository";
 
-/**
- * Repositório em memória com as mesmas regras do Postgres (chave única de
- * idempotência, trava por pessoa, transação que some se der erro). Usado nos
- * testes; não serve para produção (cada instância teria o seu).
- */
-
-export interface StoredLedgerEntry extends LedgerEntry {
+interface StoredEntry extends LedgerEntry {
   userId: string;
   createdAt: Date;
 }
 
 export interface MemoryBillingRepository extends BillingRepository {
-  readonly ledger: StoredLedgerEntry[];
-  readonly users: Set<string>;
-  readonly subscriptions: Map<string, SubscriptionRecord>;
+  readonly ledger: StoredEntry[];
   readonly webhooks: Set<string>;
 }
 
-export function createMemoryBillingRepository(now: () => Date = () => new Date()): MemoryBillingRepository {
-  const ledger: StoredLedgerEntry[] = [];
-  const users = new Set<string>();
+export function createMemoryBillingRepository(now = () => new Date()): MemoryBillingRepository {
+  const ledger: StoredEntry[] = [];
   const subscriptions = new Map<string, SubscriptionRecord>();
+  const periods = new Map<string, PaidPeriod[]>();
+  const checkouts = new Map<string, CheckoutRecord>();
   const webhooks = new Set<string>();
+  const trials = new Set<string>();
+  const rates = new Map<string, ReturnType<typeof rateDecision>["next"]>();
   const spendByDay = new Map<string, number>();
-  const locks = new Map<string, Promise<unknown>>();
-
-  const sum = (entries: StoredLedgerEntry[], userId: string) =>
-    entries.filter((entry) => entry.userId === userId).reduce((total, entry) => total + entry.amount, 0);
-
-  async function withLedger<T>(userId: string, work: (tx: LedgerTx) => Promise<T>): Promise<T> {
-    const previous = locks.get(userId) ?? Promise.resolve();
-    const run = previous.catch(() => undefined).then(async () => {
-      const staged: StoredLedgerEntry[] = [];
-      const view = () => [...ledger, ...staged];
-      const tx: LedgerTx = {
-        balance: async () => sum(view(), userId),
-        hasKey: async (key) => view().some((entry) => entry.idempotencyKey === key),
-        append: async (entry) => {
-          if (view().some((existing) => existing.idempotencyKey === entry.idempotencyKey)) {
-            throw new Error("chave de idempotência repetida");
-          }
-          staged.push({ ...entry, userId, createdAt: now() });
-        },
-        lastGrant: async (reason) => {
-          const found = view()
-            .filter((entry) => entry.userId === userId && entry.kind === "grant" && entry.reason === reason)
-            .at(-1);
-          return found ? { amount: found.amount, idempotencyKey: found.idempotencyKey } : null;
-        },
-        count: async (kind: LedgerKind, reasons: string[], since: Date) =>
-          view().filter(
-            (entry) =>
-              entry.userId === userId &&
-              entry.kind === kind &&
-              reasons.includes(entry.reason) &&
-              entry.createdAt.getTime() >= since.getTime(),
-          ).length,
-      };
-      const result = await work(tx);
-      ledger.push(...staged);
-      return result;
-    });
-    locks.set(userId, run);
-    return run;
-  }
+  let pending: Promise<unknown> = Promise.resolve();
 
   return {
     ledger,
-    users,
-    subscriptions,
     webhooks,
-    withLedger,
-    balance: async (userId) => sum(ledger, userId),
-    userExists: async (userId) => users.has(userId),
-    latestSubscription: async (userId) =>
-      [...subscriptions.values()]
-        .filter((record) => record.userId === userId)
-        .sort((a, b) => b.lastEventAt.getTime() - a.lastEventAt.getTime())[0] ?? null,
-    subscriptionByPaddleId: async (id) => subscriptions.get(id) ?? null,
-    saveSubscription: async (record) => {
-      const existing = subscriptions.get(record.paddleSubscriptionId);
-      if (existing && existing.lastEventAt.getTime() > record.lastEventAt.getTime()) return "stale";
-      subscriptions.set(record.paddleSubscriptionId, { ...record });
-      return "saved";
+    withUser(userId, work) {
+      const run = pending.then(async () => {
+        const entries: StoredEntry[] = [];
+        const stagedSubs = new Map(subscriptions);
+        const stagedPeriods = new Map(periods);
+        const stagedCheckouts = new Map(checkouts);
+        const stagedEvents = new Set<string>();
+        const stagedTrials = new Set<string>();
+        const own = () => [...ledger, ...entries].filter((entry) => entry.userId === userId);
+        const entry = async (key: string) => own().find(({ idempotencyKey }) => idempotencyKey === key) ?? null;
+        const tx: BillingTx = {
+          balances: async () => ({
+            total: own().reduce((sum, row) => sum + row.amount, 0),
+            subscription: own().reduce((sum, row) => sum + (row.subscriptionAmount ?? 0), 0),
+          }),
+          entry,
+          append: async (value) => {
+            if (await entry(value.idempotencyKey)) throw new Error("chave de idempotência repetida");
+            entries.push({ ...value, userId, createdAt: now() });
+          },
+          lastSubscriptionGrant: async () =>
+            own().findLast((row) => row.kind === "grant" && row.reason === "subscription") ?? null,
+          claimTrial: async (hash) => {
+            if (trials.has(hash) || stagedTrials.has(hash)) return false;
+            stagedTrials.add(hash);
+            return true;
+          },
+          recentGenerations: async (hash, since) =>
+            own()
+              .filter((row) => row.kind === "settle" && row.reviewMaterial === hash && row.createdAt >= since)
+              .reverse(),
+          reviewReservations: async (generationId) =>
+            own().filter((row) => row.kind === "reserve" && row.reviewOf === generationId),
+          staleReservations: async (before) =>
+            own().filter(
+              (row) =>
+                row.kind === "reserve" &&
+                row.createdAt < before &&
+                !own().some((other) => other.requestId === row.requestId && ["settle", "refund"].includes(other.kind)),
+            ),
+          latestSubscription: async () =>
+            [...stagedSubs.values()].findLast((record) => record.userId === userId) ?? null,
+          subscription: async (id) => {
+            const record = stagedSubs.get(id);
+            return record?.userId === userId ? record : null;
+          },
+          saveSubscription: async (record) => {
+            stagedSubs.set(record.paddleSubscriptionId, record);
+          },
+          paidPeriod: async (id, at) =>
+            (stagedPeriods.get(id) ?? [])
+              .filter((period) => period.startsAt <= at && period.endsAt > at)
+              .sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime())[0] ?? null,
+          savePaidPeriod: async (id, period) => {
+            const list = stagedPeriods.get(id) ?? [];
+            if (!list.some(({ startsAt }) => +startsAt === +period.startsAt)) stagedPeriods.set(id, [...list, period]);
+          },
+          openCheckout: async () =>
+            [...stagedCheckouts.values()].find((record) => record.userId === userId && record.open) ?? null,
+          saveCheckout: async (record) => {
+            stagedCheckouts.set(record.id, record);
+          },
+          claimWebhook: async (id) => {
+            if (webhooks.has(id) || stagedEvents.has(id)) return false;
+            stagedEvents.add(id);
+            return true;
+          },
+        };
+        const result = await work(tx);
+        ledger.push(...entries);
+        for (const [id, record] of stagedSubs) subscriptions.set(id, record);
+        for (const [id, records] of stagedPeriods) periods.set(id, records);
+        for (const [id, record] of stagedCheckouts) checkouts.set(id, record);
+        for (const id of stagedEvents) webhooks.add(id);
+        for (const hash of stagedTrials) trials.add(hash);
+        return result;
+      });
+      pending = run.catch(() => undefined);
+      return run;
     },
-    webhookProcessed: async (eventId) => webhooks.has(eventId),
-    markWebhookProcessed: async (eventId) => {
-      webhooks.add(eventId);
+    checkout: async (id) => checkouts.get(id) ?? null,
+    subscription: async (id) => subscriptions.get(id) ?? null,
+    webhookProcessed: async (id) => webhooks.has(id),
+    acceptRate: async (key, minute, day, at) => {
+      const { wait, next } = rateDecision(at, { minute, day }, rates.get(key) ?? null);
+      if (!wait) rates.set(key, next);
+      return wait;
     },
     spend: async (day) => spendByDay.get(day) ?? 0,
     addSpend: async (day, microUsd) => {

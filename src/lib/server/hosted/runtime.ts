@@ -4,6 +4,7 @@ import { betterAuth } from "better-auth/minimal";
 import { magicLink } from "better-auth/plugins/magic-link";
 import { ACCOUNT_AUTH_BASE_PATH } from "@/lib/billing/routes";
 import type { HostedConfig } from "./config";
+import { ensureTrial } from "./credits";
 import { consoleEmailSender, createResendSender, magicLinkEmail } from "./email";
 import { createPaddleClient } from "./paddle";
 import { createPrismaBillingRepository, prismaClient } from "./prisma-repository";
@@ -15,6 +16,7 @@ import type { HostedServices } from "./services";
  */
 export function createRuntimeServices(config: HostedConfig): HostedServices {
   const db = prismaClient(config.databaseUrl);
+  const repo = createPrismaBillingRepository(db);
   const email = config.email.resendApiKey
     ? createResendSender(config.email.resendApiKey, config.email.from)
     : consoleEmailSender;
@@ -31,10 +33,23 @@ export function createRuntimeServices(config: HostedConfig): HostedServices {
       : {},
     session: {
       expiresIn: 60 * 60 * 24 * 30,
-      // Evita ir ao banco em toda chamada de IA só para ler a sessão.
-      cookieCache: { enabled: true, maxAge: 5 * 60 },
     },
     advanced: { cookiePrefix: "anki_studio" },
+    logger: {
+      log: (level) => {
+        console.error(`[hosted-auth] ${level}`);
+      },
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          after: async (session) => {
+            const user = await db.user.findUnique({ where: { id: session.userId } });
+            if (user?.emailVerified) await repo.withUser(user.id, (tx) => ensureTrial(tx, user));
+          },
+        },
+      },
+    },
     plugins: [
       magicLink({
         expiresIn: 10 * 60,
@@ -48,7 +63,7 @@ export function createRuntimeServices(config: HostedConfig): HostedServices {
 
   return {
     config,
-    repo: createPrismaBillingRepository(db),
+    repo,
     paddle: createPaddleClient(config.paddle),
     email,
     authHandler: (request) => auth.handler(request),

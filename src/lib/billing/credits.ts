@@ -69,12 +69,6 @@ function monthsBetween(anchor: Date, start: Date): number {
   return (start.getUTCFullYear() - anchor.getUTCFullYear()) * 12 + (start.getUTCMonth() - anchor.getUTCMonth());
 }
 
-/** Quanto da sobra expira na nova recarga: só o que veio da mensalidade anterior (sem acumular). */
-export function expiringLeftover(balance: number, previousGrant: number | null): number {
-  if (!previousGrant || balance <= 0) return 0;
-  return Math.min(balance, previousGrant);
-}
-
 export const PRO_MONTHLY_CREDITS = PLANS.pro.monthlyCredits;
 export const TRIAL_CREDITS = PLANS.free.trialCredits;
 

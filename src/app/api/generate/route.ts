@@ -3,8 +3,9 @@ import { generateRequestSchema } from "@/lib/schemas/api";
 import { withDeadline } from "@/lib/server/deadline";
 import { errorResponse, readJson } from "@/lib/server/errors";
 import { generatePlan } from "@/lib/server/generate";
-import { guard } from "@/lib/server/guard";
-import { completeJson, resolveLlm } from "@/lib/server/llm";
+import { reviewProof } from "@/lib/server/hosted/credits";
+import { guardAi, runWithAiAccess } from "@/lib/server/hosted/metering";
+import { completeJson } from "@/lib/server/llm";
 import { withUsage } from "@/lib/server/usage";
 
 export const runtime = "nodejs";
@@ -15,10 +16,15 @@ export const maxDuration = 300;
 export const POST = withUsage(
   withDeadline(maxDuration, async (request: Request) => {
     try {
-      await guard(request, "ai");
+      await guardAi(request);
       const input = await readJson(request, generateRequestSchema);
-      const llm = resolveLlm(request, input.llm);
-      const plan = await generatePlan(input, llm, completeJson);
+      const plan = await runWithAiAccess(
+        request,
+        input.llm,
+        "generate",
+        (llm) => generatePlan(input, llm, completeJson),
+        { generation: (result) => reviewProof(input.mode, input.material, result.cards) },
+      );
       return NextResponse.json(plan);
     } catch (error) {
       return errorResponse(error);

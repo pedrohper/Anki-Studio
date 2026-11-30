@@ -45,12 +45,12 @@ export const DEFAULT_MAX_JSON_BYTES = 4 * 1024 * 1024;
 
 const tooLarge = () => new ApiError(413, "O pedido é grande demais.", "payload_too_large");
 
-/** Lê o corpo como texto, parando assim que passar de maxBytes (antes de qualquer parse). */
-export async function readBodyText(request: Request, maxBytes: number): Promise<string> {
+/** Lê os bytes do corpo, parando assim que passar de maxBytes (antes de qualquer parse). */
+export async function readBodyBytes(request: Request, maxBytes: number): Promise<Uint8Array> {
   const declared = request.headers.get("content-length");
   if (declared && /^\d+$/.test(declared) && Number(declared) > maxBytes) throw tooLarge();
   const reader = request.body?.getReader();
-  if (!reader) return "";
+  if (!reader) return new Uint8Array();
   const chunks: Uint8Array[] = [];
   let size = 0;
   while (true) {
@@ -63,7 +63,11 @@ export async function readBodyText(request: Request, maxBytes: number): Promise<
     }
     chunks.push(value);
   }
-  return new TextDecoder().decode(Buffer.concat(chunks));
+  return Buffer.concat(chunks);
+}
+
+export async function readBodyText(request: Request, maxBytes: number): Promise<string> {
+  return new TextDecoder().decode(await readBodyBytes(request, maxBytes));
 }
 
 /** Lê e valida o corpo JSON da requisição com um schema Zod, com teto de bytes. */

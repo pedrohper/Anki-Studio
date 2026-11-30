@@ -21,6 +21,7 @@ export interface ResolvedLlm {
   model: string;
   baseURL: string;
   apiKey: string;
+  hosted?: boolean;
   /** Idioma da interface: textos da IA para a pessoa saem nele. */
   locale?: Locale;
 }
@@ -81,8 +82,9 @@ export function resolveServerLlm(request: Request, provider: ProviderId, model: 
   return {
     provider,
     model: model.trim() || defaultModelFor(provider),
-    baseURL: baseUrlFor(provider),
+    baseURL: PROVIDERS[provider].baseURL,
     apiKey,
+    hosted: true,
     locale: requestLocale(request),
   };
 }
@@ -199,7 +201,12 @@ export const completeJson: CompleteJson = async ({
   temperature = 0.3,
   maxTokens = 8_000,
 }) => {
-  const client = new OpenAI({ apiKey: llm.apiKey, baseURL: llm.baseURL, timeout: 180_000, maxRetries: 2 });
+  const client = new OpenAI({
+    apiKey: llm.apiKey,
+    baseURL: llm.baseURL,
+    timeout: 180_000,
+    maxRetries: llm.hosted ? 0 : 2,
+  });
   const badOutput = () =>
     new ApiError(
       502,

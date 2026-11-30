@@ -1,20 +1,14 @@
 import "server-only";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../../../prisma/generated/client";
-import type { BillingRepository, LedgerTx, SubscriptionRecord } from "./repository";
+import { type BillingRepository, rateDecision } from "./repository";
 
-/**
- * Repositório real (Postgres/Neon via Prisma). Só é carregado no modo hosted
- * por import dinâmico (services.ts): o build e os modos public/private não
- * precisam de DATABASE_URL.
- */
+const globalForPrisma = globalThis as typeof globalThis & {
+  __ankiPrisma?: { url: string; client: PrismaClient };
+};
 
-type Db = InstanceType<typeof PrismaClient>;
-
-const globalForPrisma = globalThis as unknown as { __ankiPrisma?: { url: string; client: Db } };
-
-/** Um cliente por processo (o hot reload do Next não abre conexões novas a cada edição). */
-export function prismaClient(databaseUrl: string): Db {
+/** Um cliente por processo, inclusive durante o hot reload. */
+export function prismaClient(databaseUrl: string): PrismaClient {
   const cached = globalForPrisma.__ankiPrisma;
   if (cached && cached.url === databaseUrl) return cached.client;
   const client = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
@@ -22,105 +16,100 @@ export function prismaClient(databaseUrl: string): Db {
   return client;
 }
 
-function toRecord(row: {
-  userId: string;
-  paddleSubscriptionId: string;
-  paddleCustomerId: string;
-  paddlePriceId: string | null;
-  status: SubscriptionRecord["status"];
-  interval: SubscriptionRecord["interval"];
-  currency: SubscriptionRecord["currency"];
-  currentPeriodStart: Date | null;
-  currentPeriodEnd: Date | null;
-  cancelAtPeriodEnd: boolean;
-  lastEventAt: Date;
-}): SubscriptionRecord {
-  return {
-    userId: row.userId,
-    paddleSubscriptionId: row.paddleSubscriptionId,
-    paddleCustomerId: row.paddleCustomerId,
-    paddlePriceId: row.paddlePriceId,
-    status: row.status,
-    interval: row.interval,
-    currency: row.currency,
-    currentPeriodStart: row.currentPeriodStart,
-    currentPeriodEnd: row.currentPeriodEnd,
-    cancelAtPeriodEnd: row.cancelAtPeriodEnd,
-    lastEventAt: row.lastEventAt,
-  };
-}
-
-export function createPrismaBillingRepository(db: Db): BillingRepository {
-  const balance = async (userId: string) =>
-    (await db.creditLedger.aggregate({ where: { userId }, _sum: { amount: true } }))._sum.amount ?? 0;
+export function createPrismaBillingRepository(db: PrismaClient): BillingRepository {
+  type Transaction = Parameters<Parameters<typeof db.$transaction>[0]>[0];
+  const lock = (tx: Transaction, key: string) =>
+    tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
 
   return {
-    withLedger: (userId, work) =>
+    withUser: (userId, work) =>
       db.$transaction(
         async (tx) => {
-          // Uma operação de crédito por pessoa por vez (reserva concorrente não deixa o saldo negativo).
-          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}))`;
-          const ledgerTx: LedgerTx = {
-            balance: async () =>
-              (await tx.creditLedger.aggregate({ where: { userId }, _sum: { amount: true } }))._sum.amount ?? 0,
-            hasKey: async (idempotencyKey) =>
-              (await tx.creditLedger.count({ where: { idempotencyKey } })) > 0,
+          await lock(tx, `billing:${userId}`);
+          return work({
+            balances: async () => {
+              const { _sum } = await tx.creditLedger.aggregate({
+                where: { userId },
+                _sum: { amount: true, subscriptionAmount: true },
+              });
+              return { total: _sum.amount ?? 0, subscription: _sum.subscriptionAmount ?? 0 };
+            },
+            entry: (idempotencyKey) => tx.creditLedger.findFirst({ where: { userId, idempotencyKey } }),
             append: async (entry) => {
-              await tx.creditLedger.create({
-                data: {
-                  userId,
-                  kind: entry.kind,
-                  amount: entry.amount,
-                  reason: entry.reason,
-                  requestId: entry.requestId ?? null,
-                  idempotencyKey: entry.idempotencyKey,
-                },
+              await tx.creditLedger.create({ data: { ...entry, userId } });
+            },
+            lastSubscriptionGrant: () =>
+              tx.creditLedger.findFirst({
+                where: { userId, kind: "grant", reason: "subscription" },
+                orderBy: { sequence: "desc" },
+              }),
+            claimTrial: async (emailHash) =>
+              (await tx.trialClaim.createMany({ data: [{ emailHash }], skipDuplicates: true })).count === 1,
+            recentGenerations: (reviewMaterial, since) =>
+              tx.creditLedger.findMany({
+                where: { userId, kind: "settle", reviewMaterial, createdAt: { gte: since } },
+                orderBy: { createdAt: "desc" },
+              }),
+            reviewReservations: (reviewOf) =>
+              tx.creditLedger.findMany({ where: { userId, kind: "reserve", reviewOf } }),
+            staleReservations: (before) =>
+              tx.$queryRaw`
+              SELECT r.* FROM credit_ledger r
+              WHERE r."userId" = ${userId} AND r.kind = 'reserve' AND r."createdAt" < ${before}
+              AND NOT EXISTS (
+                SELECT 1 FROM credit_ledger t WHERE t."requestId" = r."requestId" AND t.kind IN ('settle', 'refund')
+              ) ORDER BY r."createdAt" LIMIT 150`,
+            latestSubscription: () =>
+              tx.subscription.findFirst({ where: { userId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
+            subscription: (paddleSubscriptionId) =>
+              tx.subscription.findFirst({ where: { userId, paddleSubscriptionId } }),
+            saveSubscription: async (record) => {
+              await tx.subscription.upsert({
+                where: { paddleSubscriptionId: record.paddleSubscriptionId },
+                create: record,
+                update: record,
               });
             },
-            lastGrant: async (reason) =>
-              tx.creditLedger.findFirst({
-                where: { userId, kind: "grant", reason },
-                orderBy: { createdAt: "desc" },
-                select: { amount: true, idempotencyKey: true },
+            paidPeriod: (paddleSubscriptionId, at) =>
+              tx.paidPeriod.findFirst({
+                where: { paddleSubscriptionId, startsAt: { lte: at }, endsAt: { gt: at } },
+                orderBy: { startsAt: "desc" },
               }),
-            count: (kind, reasons, since) =>
-              tx.creditLedger.count({ where: { userId, kind, reason: { in: reasons }, createdAt: { gte: since } } }),
-          };
-          return work(ledgerTx);
+            savePaidPeriod: async (paddleSubscriptionId, period) => {
+              await tx.paidPeriod.createMany({ data: [{ paddleSubscriptionId, ...period }], skipDuplicates: true });
+            },
+            openCheckout: () => tx.billingCheckout.findFirst({ where: { userId, open: true } }),
+            saveCheckout: async (record) => {
+              await tx.billingCheckout.upsert({
+                where: { id: record.id },
+                create: record,
+                update: { open: record.open },
+              });
+            },
+            claimWebhook: async (eventId, eventType) =>
+              (await tx.processedWebhook.createMany({ data: [{ eventId, eventType }], skipDuplicates: true })).count ===
+              1,
+          });
         },
-        { timeout: 15_000 },
+        { isolationLevel: "ReadCommitted", timeout: 45_000 },
       ),
-    balance,
-    userExists: async (userId) => (await db.user.count({ where: { id: userId } })) > 0,
-    latestSubscription: async (userId) => {
-      const row = await db.subscription.findFirst({ where: { userId }, orderBy: { lastEventAt: "desc" } });
-      return row ? toRecord(row) : null;
-    },
-    subscriptionByPaddleId: async (paddleSubscriptionId) => {
-      const row = await db.subscription.findUnique({ where: { paddleSubscriptionId } });
-      return row ? toRecord(row) : null;
-    },
-    saveSubscription: async (record) =>
-      db.$transaction(async (tx) => {
-        const existing = await tx.subscription.findUnique({
-          where: { paddleSubscriptionId: record.paddleSubscriptionId },
-          select: { lastEventAt: true },
-        });
-        if (existing && existing.lastEventAt.getTime() > record.lastEventAt.getTime()) return "stale" as const;
-        await tx.subscription.upsert({
-          where: { paddleSubscriptionId: record.paddleSubscriptionId },
-          create: record,
-          update: record,
-        });
-        return "saved" as const;
-      }),
+    checkout: (id) => db.billingCheckout.findUnique({ where: { id } }),
+    subscription: (paddleSubscriptionId) => db.subscription.findUnique({ where: { paddleSubscriptionId } }),
     webhookProcessed: async (eventId) => (await db.processedWebhook.count({ where: { eventId } })) > 0,
-    markWebhookProcessed: async (eventId, eventType) => {
-      await db.processedWebhook.upsert({ where: { eventId }, create: { eventId, eventType }, update: {} });
-    },
+    acceptRate: (key, minute, day, now) =>
+      db.$transaction(
+        async (tx) => {
+          await lock(tx, `rate:${key}`);
+          const previous = await tx.hostedRate.findUnique({ where: { key } });
+          const { wait, next } = rateDecision(now, { minute, day }, previous);
+          if (!wait) await tx.hostedRate.upsert({ where: { key }, create: { key, ...next }, update: next });
+          return wait;
+        },
+        { isolationLevel: "ReadCommitted" },
+      ),
     spend: async (day) => Number((await db.hostedSpend.findUnique({ where: { day } }))?.microUsd ?? 0),
     addSpend: async (day, microUsd) => {
-      const amount = BigInt(Math.max(0, Math.round(microUsd)));
+      const amount = BigInt(microUsd);
       await db.hostedSpend.upsert({
         where: { day },
         create: { day, microUsd: amount },

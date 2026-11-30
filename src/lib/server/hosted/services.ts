@@ -1,7 +1,7 @@
 import "server-only";
-import { isLoopbackHost } from "../deployment";
-import { ApiError } from "../errors";
-import { type HostedConfig, requireHostedConfig, requireHostedMode } from "./config";
+import { ZodError } from "zod";
+import { ApiError, errorResponse } from "../errors";
+import { type HostedConfig, hostedUnavailable, requireHostedConfig, requireHostedMode } from "./config";
 import type { EmailSender } from "./email";
 import type { PaddleClient } from "./paddle";
 import type { BillingRepository } from "./repository";
@@ -53,28 +53,35 @@ export async function hostedServices(): Promise<HostedServices> {
     return await runtime;
   } catch (error) {
     console.error("[hosted] falha ao iniciar:", error instanceof Error ? error.name : typeof error);
-    throw new ApiError(503, "O plano Pro está indisponível no momento. Tente de novo mais tarde.", "hosted_unavailable");
+    throw hostedUnavailable();
   }
 }
 
-/**
- * Mutações com cookie de sessão só da origem do app (BETTER_AUTH_URL). Fora
- * de produção também valem páginas abertas em localhost.
- */
+/** Mutações com cookie de sessão exigem a origem canônica. */
 export function assertHostedOrigin(request: Request, config: HostedConfig) {
-  const origin = request.headers.get("origin");
-  if (origin && origin === config.appOrigin) return;
-  if (origin && process.env.NODE_ENV !== "production") {
-    try {
-      const url = new URL(origin);
-      if ((url.protocol === "http:" || url.protocol === "https:") && isLoopbackHost(url.hostname)) return;
-    } catch {
-      // cai no 403
-    }
+  if (request.headers.get("origin") !== config.appOrigin) {
+    throw new ApiError(403, "Pedido recusado: origem não permitida.", "bad_origin");
   }
-  throw new ApiError(403, "Pedido recusado: origem não permitida.", "bad_origin");
 }
 
-export function authRequired(): ApiError {
-  return new ApiError(401, "Entre na sua conta para usar a IA sem chave própria.", "auth_required");
+export async function requireVerifiedUser(request: Request, services: HostedServices): Promise<SessionUser> {
+  const user = await services.getSessionUser(request);
+  if (!user?.emailVerified)
+    throw new ApiError(401, "Entre na sua conta com um e-mail verificado para continuar.", "auth_required");
+  return user;
+}
+
+export function hostedRoute(handler: (request: Request, services: HostedServices) => Promise<Response>) {
+  return async (request: Request): Promise<Response> => {
+    let response: Response;
+    try {
+      response = await handler(request, await hostedServices());
+    } catch (error) {
+      response = errorResponse(
+        error instanceof ZodError ? new ApiError(400, "Dados inválidos.", "invalid_request") : error,
+      );
+    }
+    response.headers.set("cache-control", "private, no-store");
+    return response;
+  };
 }

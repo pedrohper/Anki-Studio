@@ -22,7 +22,7 @@ export function usageMicroUsd(records: UsageRecord[]): number {
       estimateCost(provider, model, input, output) ??
       (input * FALLBACK_PRICE.input + output * FALLBACK_PRICE.output) / 1_000_000;
   }
-  return Math.round(usd * 1_000_000);
+  return Math.ceil(usd * 1_000_000);
 }
 
 export async function assertSpendBudget(repo: BillingRepository, limitUsd: number, now: Date): Promise<void> {

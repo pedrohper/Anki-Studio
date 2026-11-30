@@ -22,7 +22,13 @@ export function createResendSender(apiKey: string, from: string, fetchImpl: type
       const response = await fetchImpl("https://api.resend.com/emails", {
         method: "POST",
         headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-        body: JSON.stringify({ from, to: [message.to], subject: message.subject, text: message.text, html: message.html }),
+        body: JSON.stringify({
+          from,
+          to: [message.to],
+          subject: message.subject,
+          text: message.text,
+          html: message.html,
+        }),
         signal: AbortSignal.timeout(10_000),
       }).catch(() => null);
       if (!response?.ok) {
@@ -41,8 +47,7 @@ export const consoleEmailSender: EmailSender = {
   },
 };
 
-const escapeHtml = (value: string) =>
-  value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
 /** E-mail do link mágico (português e inglês: o idioma da pessoa ainda não é conhecido aqui). */
 export function magicLinkEmail(to: string, url: string): EmailMessage {

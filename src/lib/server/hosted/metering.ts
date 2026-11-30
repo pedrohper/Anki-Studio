@@ -2,48 +2,45 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { creditCost, type MeteredAction } from "@/lib/billing/credits";
 import type { ModelRef } from "@/lib/llm/providers";
+import { deadlineError, deadlineExpired } from "../deadline";
 import { isHostedMode } from "../deployment";
 import { ApiError } from "../errors";
+import { guard } from "../guard";
 import { hasVisitorKey, type ResolvedLlm, resolveLlm, resolveServerLlm } from "../llm";
-import { enforceKeyedLimits } from "../rate-limit";
+import { tooMany } from "../rate-limit";
 import { currentUsage } from "../usage";
-import type { HostedConfig, HostedModel } from "./config";
+import { type HostedConfig, hostedUnavailable } from "./config";
 import {
-  claimFreeReview,
-  ensureSubscriptionGrant,
   ensureTrial,
+  findFreeReview,
+  recoverReservations,
   refundCredits,
   reserveCredits,
   settleCredits,
+  syncSubscriptionCredits,
 } from "./credits";
+import type { ReviewProof } from "./repository";
+import { assertHostedOrigin, hostedServices, requireVerifiedUser } from "./services";
 import { assertSpendBudget, recordSpend } from "./spend";
-import { assertHostedOrigin, authRequired, hostedServices } from "./services";
 
-/**
- * Porta das rotas de IA. Fora do hosted, ou com a chave do visitante
- * (x-llm-key), é exatamente o caminho de antes (resolveLlm) e nada é cobrado.
- *
- * No hosted sem chave: sessão (401 auth_required) → limite por conta (429) →
- * disjuntor diário (503 hosted_paused) → créditos (402 insufficient_credits).
- * Reserva antes de chamar a IA, fecha quando ela responde e devolve se falhar.
- * Uma chamada anônima nunca chega a uma chave do servidor.
- */
+function usesHostedCredits(request: Request) {
+  return isHostedMode() && !hasVisitorKey(request);
+}
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+/** IA com chave própria e modos anteriores mantêm o limite por IP. */
+export async function guardAi(request: Request) {
+  if (!usesHostedCredits(request)) await guard(request, "ai");
+}
 
-const insufficient = () =>
-  new ApiError(402, "Seus créditos acabaram. Assine o Pro para continuar gerando.", "insufficient_credits");
-
-/** Só modelos da lista permitida usam a chave do servidor; fora dela vale o padrão do hosted. */
-export function pickHostedModel(ref: ModelRef | undefined, config: HostedConfig): HostedModel {
-  const allowed = config.models;
-  if (ref) {
-    const match = allowed.find(
-      (entry) => entry.provider === ref.provider && (ref.model.trim() === "" || entry.model === ref.model.trim()),
+function pickHostedModel(ref: ModelRef | undefined, { models }: HostedConfig) {
+  const match =
+    ref &&
+    models.find(
+      ({ provider, model }) => provider === ref.provider && (!ref.model.trim() || model === ref.model.trim()),
     );
-    if (match) return match;
-  }
-  return allowed[0]!;
+  const chosen = match || models[0];
+  if (!chosen) throw hostedUnavailable();
+  return chosen;
 }
 
 export async function runWithAiAccess<T>(
@@ -51,70 +48,68 @@ export async function runWithAiAccess<T>(
   ref: ModelRef | undefined,
   action: MeteredAction,
   work: (llm: ResolvedLlm) => Promise<T>,
+  proof: { review?: ReviewProof; generation?: (result: T) => ReviewProof } = {},
 ): Promise<T> {
-  if (!isHostedMode() || hasVisitorKey(request)) return work(resolveLlm(request, ref));
+  if (!usesHostedCredits(request)) return work(resolveLlm(request, ref));
 
   const services = await hostedServices();
   const { config, repo } = services;
+  const user = await requireVerifiedUser(request, services);
   assertHostedOrigin(request, config);
-  const user = await services.getSessionUser(request);
-  if (!user) throw authRequired();
 
   const now = services.now();
-  await enforceKeyedLimits(
-    [
-      { key: `hosted:user:${user.id}:minute`, limit: config.perUserPerMinute, windowMs: 60_000 },
-      { key: `hosted:user:${user.id}:day`, limit: config.perUserPerDay, windowMs: DAY_MS },
-    ],
-    now.getTime(),
-  );
+  const wait = await repo.acceptRate(`ai:${user.id}`, config.perUserPerMinute, config.perUserPerDay, now);
+  if (wait) throw tooMany(wait);
   await assertSpendBudget(repo, config.dailySpendLimitUsd, now);
 
-  const chosen = pickHostedModel(ref, config);
-  const apiKey = config.serverKeys[chosen.provider];
-  if (!apiKey) throw new ApiError(503, "O plano Pro está indisponível no momento.", "hosted_unavailable");
-  const llm = resolveServerLlm(request, chosen.provider, chosen.model, apiKey);
-  const premium = config.premiumModels.has(`${chosen.provider}/${chosen.model}`);
-
-  // Créditos que já deveriam estar lá (teste grátis, recarga do mês).
-  await ensureTrial(repo, user);
-  await ensureSubscriptionGrant(repo, await repo.latestSubscription(user.id), now);
-
+  const { provider, model } = pickHostedModel(ref, config);
+  const apiKey = config.serverKeys[provider];
+  if (!apiKey) throw hostedUnavailable();
+  const llm = resolveServerLlm(request, provider, model, apiKey);
+  const premium = config.premiumModels.has(`${provider}/${model}`);
   const requestId = randomUUID();
-  const followsGeneration =
-    action === "review" && (await claimFreeReview(repo, { userId: user.id, requestId, now }));
-  const cost = creditCost(action, { premium, followsGeneration });
-  const reason = action === "generate" && premium ? "generatePremium" : action;
 
-  if (cost > 0) {
-    const reserved = await reserveCredits(repo, { userId: user.id, requestId, amount: cost, reason });
-    if (reserved !== "reserved") throw insufficient();
-  } else if (!followsGeneration && (await repo.balance(user.id)) <= 0) {
-    // Ações grátis (roteamento, prompt da aba…) também exigem conta com créditos.
-    throw insufficient();
+  const reserved = await repo.withUser(user.id, async (tx) => {
+    await ensureTrial(tx, user);
+    await syncSubscriptionCredits(tx, await tx.latestSubscription(), services.now());
+    await recoverReservations(tx, services.now());
+    const reviewOf = proof.review && (await findFreeReview(tx, proof.review, now));
+    const amount = creditCost(action, { premium, followsGeneration: Boolean(reviewOf) });
+    return reserveCredits(tx, { requestId, amount, reason: action, reviewOf });
+  });
+  if (reserved !== "reserved") {
+    throw new ApiError(402, "Seus créditos acabaram. Use a sua própria chave ou assine o Pro.", "insufficient_credits");
   }
 
-  const usedBefore = currentUsage().length;
+  const usageStart = currentUsage().length;
+  let spendAttempted = false;
   try {
+    if (deadlineExpired()) throw deadlineError();
     const result = await work(llm);
-    if (cost > 0) await settleCredits(repo, { userId: user.id, requestId, reason });
+    spendAttempted = true;
+    await recordSpend(repo, currentUsage().slice(usageStart), now);
+    if (deadlineExpired()) throw deadlineError();
+    await repo.withUser(user.id, async (tx) => {
+      if (!(await settleCredits(tx, requestId, proof.generation?.(result)))) throw deadlineError();
+    });
     return result;
   } catch (error) {
-    if (cost > 0) {
-      await refundCredits(repo, { userId: user.id, requestId, amount: cost, reason: "refund" }).catch((refundError) =>
+    await repo
+      .withUser(user.id, (tx) => refundCredits(tx, requestId))
+      .catch((refundError) =>
         console.error(
           "[hosted] falha ao devolver créditos:",
           refundError instanceof Error ? refundError.name : typeof refundError,
         ),
       );
+    if (!spendAttempted) {
+      await recordSpend(repo, currentUsage().slice(usageStart), now).catch((spendError) =>
+        console.error(
+          "[hosted] falha ao registrar gasto:",
+          spendError instanceof Error ? spendError.name : typeof spendError,
+        ),
+      );
     }
     throw error;
-  } finally {
-    await recordSpend(repo, currentUsage().slice(usedBefore), services.now()).catch((spendError) =>
-      console.error(
-        "[hosted] falha ao somar o gasto do dia:",
-        spendError instanceof Error ? spendError.name : typeof spendError,
-      ),
-    );
   }
 }

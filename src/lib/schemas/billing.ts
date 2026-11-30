@@ -4,7 +4,7 @@ import { BILLING_INTERVALS, CURRENCIES, PLAN_IDS } from "@/lib/billing/plans";
 /**
  * Contrato entre a interface e a API do plano pago (modo `hosted`).
  * Rotas:
- *   GET  /api/account            → accountStatusSchema (sempre 200; signedIn=false sem sessão)
+ *   GET  /api/account            → accountStatusSchema (200; signedIn=false sem sessão)
  *   POST /api/billing/checkout   → corpo checkoutRequestSchema, resposta checkoutResponseSchema
  *   POST /api/billing/portal     → portalResponseSchema (gerenciar/cancelar assinatura)
  *   POST /api/billing/webhook    → webhook da Paddle (assinatura verificada no servidor)
@@ -12,6 +12,7 @@ import { BILLING_INTERVALS, CURRENCIES, PLAN_IDS } from "@/lib/billing/plans";
  *                                  /api/auth/* porque esse caminho é o login por PIN do modo
  *                                  private. Constante: ACCOUNT_AUTH_BASE_PATH (billing/routes.ts).
  * Fora do modo `hosted`, todas respondem 404 e a interface esconde o plano pago.
+ * Configuração obrigatória ausente ou inválida: 503 "hosted_unavailable".
  *
  * Rotas de IA no modo `hosted`, quando a pessoa não manda a própria chave:
  *   401 code "auth_required"        → abrir o login

@@ -1,8 +1,7 @@
 import "server-only";
-import { nextCreditRefill } from "@/lib/billing/credits";
 import { currencyForCountry, PLANS } from "@/lib/billing/plans";
-import { ANONYMOUS_ACCOUNT, type AccountStatus, accountStatusSchema } from "@/lib/schemas/billing";
-import { ensureSubscriptionGrant, ensureTrial, isProStatus } from "./credits";
+import { type AccountStatus, ANONYMOUS_ACCOUNT, accountStatusSchema } from "@/lib/schemas/billing";
+import { ensureTrial, isProStatus, recoverReservations, renewsAt, syncSubscriptionCredits } from "./credits";
 import type { HostedServices } from "./services";
 
 /**
@@ -21,16 +20,14 @@ export async function accountStatus(request: Request, services: HostedServices):
 
   const { repo } = services;
   const now = services.now();
-  await ensureTrial(repo, user);
-  const subscription = await repo.latestSubscription(user.id);
-  await ensureSubscriptionGrant(repo, subscription, now);
-
+  const { subscription, balance, period } = await repo.withUser(user.id, async (tx) => {
+    await ensureTrial(tx, user);
+    const subscription = await tx.latestSubscription();
+    const period = await syncSubscriptionCredits(tx, subscription, now);
+    await recoverReservations(tx, now);
+    return { subscription, period, balance: (await tx.balances()).total };
+  });
   const pro = isProStatus(subscription?.status);
-  const balance = Math.max(0, await repo.balance(user.id));
-  const renewsAt =
-    pro && subscription?.currentPeriodStart
-      ? nextCreditRefill(subscription.currentPeriodStart, now, subscription.currentPeriodEnd).toISOString()
-      : null;
 
   return accountStatusSchema.parse({
     hosted: true,
@@ -46,7 +43,11 @@ export async function accountStatus(request: Request, services: HostedServices):
           cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
         }
       : null,
-    credits: { balance, monthlyAllowance: pro ? PLANS.pro.monthlyCredits : 0, renewsAt },
+    credits: {
+      balance,
+      monthlyAllowance: pro ? PLANS.pro.monthlyCredits : 0,
+      renewsAt: renewsAt(subscription, period, now)?.toISOString() ?? null,
+    },
     suggestedCurrency,
   });
 }
