@@ -1,3 +1,5 @@
+import { translate } from "@/lib/i18n/core";
+import { requestLocale } from "@/lib/i18n/server";
 import { apkgRequestSchema } from "@/lib/schemas/api";
 import { buildApkg } from "@/lib/server/apkg";
 import { ApiError, errorResponse, readJson } from "@/lib/server/errors";
@@ -50,6 +52,7 @@ export async function POST(request: Request) {
       })),
       decodeMedia(media),
       sourceLabel,
+      translate(requestLocale(request), "Fonte"),
     );
     const safeName =
       deckName

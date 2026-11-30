@@ -1,6 +1,8 @@
 import "server-only";
 import OpenAI from "openai";
 import { type ZodType, z } from "zod";
+import { type Locale, llmLanguageDirective } from "@/lib/i18n/core";
+import { requestLocale } from "@/lib/i18n/server";
 import { type ModelRef, PROVIDERS, type ProviderId } from "@/lib/llm/providers";
 import { parseJsonLoose } from "@/lib/shared/json";
 import { getEnv, providerEnabled, serverKeyFor } from "./env";
@@ -18,6 +20,8 @@ export interface ResolvedLlm {
   model: string;
   baseURL: string;
   apiKey: string;
+  /** Idioma da interface: textos da IA para a pessoa saem nele. */
+  locale?: Locale;
 }
 
 function baseUrlFor(provider: ProviderId): string {
@@ -60,7 +64,7 @@ export function resolveLlm(request: Request, ref: ModelRef | undefined): Resolve
     : env.LLM_DEFAULT_MODEL || defaultModelFor(provider);
   if (!model) throw new ApiError(400, `Escolha um modelo de ${info.name} nas configurações.`, "missing_model");
 
-  return { provider, model, baseURL: baseUrlFor(provider), apiKey };
+  return { provider, model, baseURL: baseUrlFor(provider), apiKey, locale: requestLocale(request) };
 }
 
 /** Mantido para rotas que só precisam da chave (DeepSeek). */
@@ -185,7 +189,10 @@ export const completeJson: CompleteJson = async ({
       // Na segunda tentativa, aumenta o limite: a causa mais comum de JSON inválido é resposta cortada.
       // Se o modelo gastou tudo "pensando" (resposta vazia), aumenta bem mais.
       const limit = attempt === 1 ? maxTokens : Math.max(maxTokens * 2, spentOnThinking ? 8_000 : 0);
-      const response = await createWithFallbacks(client, buildChatParams(llm, system, user, temperature, limit));
+      const response = await createWithFallbacks(
+        client,
+        buildChatParams(llm, system + llmLanguageDirective(llm.locale ?? "pt"), user, temperature, limit),
+      );
       content = response.choices[0]?.message?.content ?? "";
       recordUsage({
         provider: llm.provider,

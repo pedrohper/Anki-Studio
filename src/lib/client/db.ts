@@ -2,6 +2,7 @@
 
 import { type DBSchema, type IDBPDatabase, openDB } from "idb";
 import { createDefaultTabs } from "@/lib/default-tabs";
+import { currentLocale } from "@/lib/i18n/client";
 import { appConfigSchema } from "@/lib/schemas/api";
 import { type ReviewDraft, reviewDraftSchema } from "@/lib/schemas/review-draft";
 import type { FeedbackEvent, HistoryEntry } from "@/lib/schemas/storage";
@@ -195,7 +196,7 @@ export async function listTabs(): Promise<Tab[]> {
   const store = await backend();
   let tabs = await store.getAll<Tab>("tabs");
   if (tabs.length === 0 && !(await store.get("kv", "seeded"))) {
-    await store.putMany("tabs", createDefaultTabs());
+    await store.putMany("tabs", createDefaultTabs(undefined, currentLocale()));
     await store.put("kv", true, "seeded");
     tabs = await store.getAll<Tab>("tabs");
   }

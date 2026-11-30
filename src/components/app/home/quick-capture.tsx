@@ -3,13 +3,14 @@
 import { useMutation } from "@tanstack/react-query";
 import { FileTextIcon, Loader2Icon, SendIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { useT } from "@/components/app/common/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useEffectiveModels, useHasAiAccess } from "@/hooks/use-studio";
 import { api } from "@/lib/client/api";
 import { readStudyFile } from "@/lib/client/files";
 import { takeSharedItem } from "@/lib/client/share";
+import { toast } from "@/lib/client/toast";
 import type { Tab } from "@/lib/schemas/tab";
 import { generationMaterialError } from "@/lib/shared/text";
 import { cn } from "@/lib/utils";
@@ -32,6 +33,7 @@ export function QuickCapture({
   tabs: Tab[];
   onRouted: (tabId: string, draft: GenerationDraft) => void;
 }) {
+  const t = useT();
   const [text, setText] = useState("");
   const [file, setFile] = useState<{ name: string; text: string } | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -84,7 +86,7 @@ export function QuickCapture({
             mode: "material",
             material,
             words: [],
-            sourceLabel: sourceLabel || "Anotação rápida",
+            sourceLabel: sourceLabel || t("Anotação rápida"),
           } as GenerationDraft,
         };
       }
@@ -116,7 +118,7 @@ export function QuickCapture({
   return (
     <section
       ref={section}
-      aria-label="Captura rápida"
+      aria-label={t("Captura rápida")}
       onDragOver={(event) => {
         event.preventDefault();
         setDragging(true);
@@ -138,25 +140,27 @@ export function QuickCapture({
       )}
     >
       <div className="grid gap-0.5">
-        <h2 className="font-semibold">O que você aprendeu hoje?</h2>
+        <h2 className="font-semibold">{t("O que você aprendeu hoje?")}</h2>
         <p className="text-muted-foreground text-sm">
-          Cole um texto ou link, ou arraste um PDF. A IA descobre a aba certa e já monta os cards.
+          {t("Cole um texto ou link, ou arraste um PDF. A IA descobre a aba certa e já monta os cards.")}
         </p>
       </div>
       {file && (
         <div className="flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm">
           <FileTextIcon className="size-4 text-muted-foreground" />
           <span className="min-w-0 flex-1 truncate">{file.name}</span>
-          <Button variant="ghost" size="icon-xs" aria-label="Remover arquivo" onClick={() => setFile(null)}>
+          <Button variant="ghost" size="icon-xs" aria-label={t("Remover arquivo")} onClick={() => setFile(null)}>
             <XIcon />
           </Button>
         </div>
       )}
       <Textarea
-        aria-label="O que você aprendeu"
+        aria-label={t("O que você aprendeu")}
         rows={3}
         value={text}
-        placeholder={file ? "Observações opcionais…" : "Ex.: anotações da aula de hoje, um link de artigo ou vídeo…"}
+        placeholder={
+          file ? t("Observações opcionais…") : t("Ex.: anotações da aula de hoje, um link de artigo ou vídeo…")
+        }
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !send.isPending) send.mutate();
@@ -164,16 +168,16 @@ export function QuickCapture({
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button variant="ghost" size="sm" onClick={() => input.current?.click()} disabled={readFile.isPending}>
-          {readFile.isPending ? <Loader2Icon className="animate-spin" /> : <FileTextIcon />} Escolher arquivo
+          {readFile.isPending ? <Loader2Icon className="animate-spin" /> : <FileTextIcon />} {t("Escolher arquivo")}
         </Button>
         <Button
           onClick={() => send.mutate()}
           disabled={send.isPending || (!text.trim() && !file) || !hasAi}
-          title={hasAi ? undefined : "Configure a sua IA primeiro"}
+          title={hasAi ? undefined : t("Configure a sua IA primeiro")}
           data-testid="quick-capture-send"
         >
           {send.isPending ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
-          {send.isPending ? "Descobrindo a aba…" : "Mandar para a aba certa"}
+          {send.isPending ? t("Descobrindo a aba…") : t("Mandar para a aba certa")}
         </Button>
       </div>
       <input

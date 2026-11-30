@@ -3,7 +3,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { Loader2Icon, SparklesIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
-import { toast } from "sonner";
+import { useLocale, useT } from "@/components/app/common/i18n-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -21,7 +21,8 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnkiStatus, useEffectiveModels, useHasAiAccess, useSaveTab } from "@/hooks/use-studio";
 import { api } from "@/lib/client/api";
-import { EMPTY_TAB_SETTINGS, LANGUAGE_OPTIONS, manualPromptFor } from "@/lib/default-tabs";
+import { toast } from "@/lib/client/toast";
+import { defaultCardLanguage, EMPTY_TAB_SETTINGS, languageOptionsFor, manualPromptFor } from "@/lib/default-tabs";
 import {
   CARD_TYPE_LABELS,
   CARD_TYPES,
@@ -59,9 +60,12 @@ export function TabEditorDialog({
   tab?: Tab;
   onSaved?: (tab: Tab) => void;
 }) {
+  const t = useT();
+  const locale = useLocale();
+  const emptySettings: TabSettings = { ...EMPTY_TAB_SETTINGS, cardLanguage: defaultCardLanguage(locale) };
   const formId = useId();
   const isEditing = Boolean(tab);
-  const [settings, setSettings] = useState<TabSettings>(tab ?? EMPTY_TAB_SETTINGS);
+  const [settings, setSettings] = useState<TabSettings>(tab ?? emptySettings);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [step, setStep] = useState<Step>("settings");
   const [prompt, setPrompt] = useState("");
@@ -73,13 +77,13 @@ export function TabEditorDialog({
 
   useEffect(() => {
     if (open) {
-      setSettings(tab ?? EMPTY_TAB_SETTINGS);
+      setSettings(tab ?? { ...EMPTY_TAB_SETTINGS, cardLanguage: defaultCardLanguage(locale) });
       setErrors({});
       setStep("settings");
       setPrompt("");
       setSummary("");
     }
-  }, [open, tab]);
+  }, [open, tab, locale]);
 
   const writePrompt = useMutation({
     mutationFn: (data: TabSettings) => api.tabPrompt(data, generator),
@@ -123,7 +127,7 @@ export function TabEditorDialog({
           updatedAt: now,
         };
     await saveTab.mutateAsync(saved);
-    toast.success(isEditing ? "Aba atualizada." : `Aba "${saved.name}" criada.`);
+    toast.success(isEditing ? t("Aba atualizada.") : t('Aba "{name}" criada.', { name: saved.name }));
     onSaved?.(saved);
     onOpenChange(false);
   }
@@ -138,7 +142,7 @@ export function TabEditorDialog({
     }
     if (hasAi) writePrompt.mutate(data);
     else {
-      setPrompt(manualPromptFor(data));
+      setPrompt(manualPromptFor(data, locale));
       setStep("prompt");
     }
   }
@@ -147,13 +151,15 @@ export function TabEditorDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{isEditing ? "Editar aba" : step === "settings" ? "Nova aba" : "Prompt da aba"}</DialogTitle>
+          <DialogTitle>
+            {isEditing ? t("Editar aba") : step === "settings" ? t("Nova aba") : t("Prompt da aba")}
+          </DialogTitle>
           <DialogDescription>
             {step === "settings"
-              ? "Descreva o que você quer estudar. A IA usa isso para escrever as instruções desta aba."
+              ? t("Descreva o que você quer estudar. A IA usa isso para escrever as instruções desta aba.")
               : hasAi
-                ? "A IA escreveu as instruções desta aba. Ajuste o que quiser antes de salvar; dá para mudar depois."
-                : "Sem chave da DeepSeek, comece com este prompt básico. Depois você pode pedir para a IA reescrever."}
+                ? t("A IA escreveu as instruções desta aba. Ajuste o que quiser antes de salvar; dá para mudar depois.")
+                : t("Sem chave de IA, comece com este prompt básico. Depois você pode pedir para a IA reescrever.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -161,7 +167,7 @@ export function TabEditorDialog({
           <form id={formId} onSubmit={handleSettingsSubmit} className="grid gap-5">
             <div className="grid grid-cols-[5rem_1fr] gap-3">
               <div className="grid gap-1.5">
-                <Label htmlFor={`${formId}-emoji`}>Ícone</Label>
+                <Label htmlFor={`${formId}-emoji`}>{t("Ícone")}</Label>
                 <Input
                   id={`${formId}-emoji`}
                   value={settings.emoji}
@@ -171,45 +177,47 @@ export function TabEditorDialog({
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor={`${formId}-name`}>Nome</Label>
+                <Label htmlFor={`${formId}-name`}>{t("Nome")}</Label>
                 <Input
                   id={`${formId}-name`}
                   value={settings.name}
-                  placeholder="Ex.: Cálculo II, Direito Penal, Espanhol"
+                  placeholder={t("Ex.: Cálculo II, Direito Penal, Espanhol")}
                   onChange={(event) => update("name", event.target.value)}
                   aria-invalid={Boolean(errors.name)}
                 />
-                {errors.name && <p className="text-destructive text-xs">{errors.name}</p>}
+                {errors.name && <p className="text-destructive text-xs">{t(errors.name)}</p>}
               </div>
             </div>
 
             <div className="grid gap-1.5">
-              <Label htmlFor={`${formId}-goal`}>Objetivo</Label>
+              <Label htmlFor={`${formId}-goal`}>{t("Objetivo")}</Label>
               <Textarea
                 id={`${formId}-goal`}
                 rows={4}
                 value={settings.goal}
-                placeholder="Ex.: Entender derivadas parciais e integrais duplas para a prova, com foco em interpretar cada termo das fórmulas e saber quando usar cada método."
+                placeholder={t(
+                  "Ex.: Entender derivadas parciais e integrais duplas para a prova, com foco em interpretar cada termo das fórmulas e saber quando usar cada método.",
+                )}
                 onChange={(event) => update("goal", event.target.value)}
                 aria-invalid={Boolean(errors.goal)}
               />
               {errors.goal ? (
-                <p className="text-destructive text-xs">{errors.goal}</p>
+                <p className="text-destructive text-xs">{t(errors.goal)}</p>
               ) : (
                 <p className="text-muted-foreground text-xs">
-                  Quanto mais específico, melhor o prompt que a IA escreve.
+                  {t("Quanto mais específico, melhor o prompt que a IA escreve.")}
                 </p>
               )}
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="grid gap-1.5">
-                <Label htmlFor={`${formId}-deck`}>Baralho padrão no Anki</Label>
+                <Label htmlFor={`${formId}-deck`}>{t("Baralho padrão no Anki")}</Label>
                 <Input
                   id={`${formId}-deck`}
                   list={`${formId}-decks`}
                   value={settings.deckName}
-                  placeholder="Ex.: Faculdade::Cálculo II"
+                  placeholder={t("Ex.: Faculdade::Cálculo II")}
                   onChange={(event) => update("deckName", event.target.value)}
                   aria-invalid={Boolean(errors.deckName)}
                 />
@@ -218,10 +226,10 @@ export function TabEditorDialog({
                     <option key={deck} value={deck} />
                   ))}
                 </datalist>
-                {errors.deckName && <p className="text-destructive text-xs">{errors.deckName}</p>}
+                {errors.deckName && <p className="text-destructive text-xs">{t(errors.deckName)}</p>}
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor={`${formId}-lang`}>Idioma dos cards</Label>
+                <Label htmlFor={`${formId}-lang`}>{t("Idioma dos cards")}</Label>
                 <Input
                   id={`${formId}-lang`}
                   list={`${formId}-langs`}
@@ -229,7 +237,7 @@ export function TabEditorDialog({
                   onChange={(event) => update("cardLanguage", event.target.value)}
                 />
                 <datalist id={`${formId}-langs`}>
-                  {LANGUAGE_OPTIONS.map((language) => (
+                  {languageOptionsFor(locale).map((language) => (
                     <option key={language} value={language} />
                   ))}
                 </datalist>
@@ -237,7 +245,7 @@ export function TabEditorDialog({
             </div>
 
             <fieldset className="grid gap-2">
-              <legend className="mb-1 font-medium text-sm">Tipos de card</legend>
+              <legend className="mb-1 font-medium text-sm">{t("Tipos de card")}</legend>
               <div className="flex flex-wrap gap-4">
                 {CARD_TYPES.map((type) => (
                   <Label key={type} className="flex items-center gap-2 font-normal">
@@ -245,15 +253,15 @@ export function TabEditorDialog({
                       checked={settings.cardTypes.includes(type)}
                       onCheckedChange={() => update("cardTypes", toggle(settings.cardTypes, type))}
                     />
-                    {CARD_TYPE_LABELS[type]}
+                    {t(CARD_TYPE_LABELS[type])}
                   </Label>
                 ))}
               </div>
-              {errors.cardTypes && <p className="text-destructive text-xs">{errors.cardTypes}</p>}
+              {errors.cardTypes && <p className="text-destructive text-xs">{t(errors.cardTypes)}</p>}
             </fieldset>
 
             <fieldset className="grid gap-2">
-              <legend className="mb-1 font-medium text-sm">Fontes de material</legend>
+              <legend className="mb-1 font-medium text-sm">{t("Fontes de material")}</legend>
               <div className="flex flex-wrap gap-2">
                 {SOURCE_KINDS.map((source) => {
                   const active = settings.sources.includes(source);
@@ -266,16 +274,16 @@ export function TabEditorDialog({
                       aria-pressed={active}
                       onClick={() => update("sources", toggle(settings.sources, source))}
                     >
-                      {SOURCE_LABELS[source]}
+                      {t(SOURCE_LABELS[source])}
                     </Button>
                   );
                 })}
               </div>
-              {errors.sources && <p className="text-destructive text-xs">{errors.sources}</p>}
+              {errors.sources && <p className="text-destructive text-xs">{t(errors.sources)}</p>}
             </fieldset>
 
             <fieldset className="grid gap-3">
-              <legend className="mb-1 font-medium text-sm">Recursos extras</legend>
+              <legend className="mb-1 font-medium text-sm">{t("Recursos extras")}</legend>
               <div className="grid gap-3 sm:grid-cols-2">
                 {(Object.keys(FEATURE_LABELS) as Array<keyof TabFeatures>).map((key) => (
                   <Label key={key} className="flex items-start gap-3 rounded-lg border p-3 font-normal">
@@ -284,8 +292,8 @@ export function TabEditorDialog({
                       onCheckedChange={(checked) => updateFeature(key, checked)}
                     />
                     <span className="grid gap-0.5">
-                      <span className="font-medium">{FEATURE_LABELS[key].label}</span>
-                      <span className="text-muted-foreground text-xs">{FEATURE_LABELS[key].hint}</span>
+                      <span className="font-medium">{t(FEATURE_LABELS[key].label)}</span>
+                      <span className="text-muted-foreground text-xs">{t(FEATURE_LABELS[key].hint)}</span>
                     </span>
                   </Label>
                 ))}
@@ -302,8 +310,9 @@ export function TabEditorDialog({
 
             {isEditing && (
               <p className="rounded-lg bg-muted p-3 text-muted-foreground text-xs">
-                Mudar as configurações não reescreve o prompt. Para isso, use “Prompt da aba” → “Pedir para a IA
-                reescrever”.
+                {t(
+                  "Mudar as configurações não reescreve o prompt. Para isso, use “Prompt da aba” → “Pedir para a IA reescrever”.",
+                )}
               </p>
             )}
           </form>
@@ -312,21 +321,22 @@ export function TabEditorDialog({
             {summary && (
               <p className="flex items-start gap-2 text-sm">
                 <Badge variant="secondary">
-                  <SparklesIcon /> Foco
+                  <SparklesIcon /> {t("Foco")}
                 </Badge>
                 {summary}
               </p>
             )}
             <Textarea
-              aria-label="Texto do prompt"
+              aria-label={t("Texto do prompt")}
               rows={16}
               className="font-mono text-xs leading-relaxed"
               value={prompt}
               onChange={(event) => setPrompt(event.target.value)}
             />
             <p className="text-muted-foreground text-xs">
-              As regras de formato, HTML seguro e fidelidade ao material são da plataforma e sempre valem, então este
-              texto só precisa falar do estilo de estudo.
+              {t(
+                "As regras de formato, HTML seguro e fidelidade ao material são da plataforma e sempre valem, então este texto só precisa falar do estilo de estudo.",
+              )}
             </p>
           </div>
         )}
@@ -334,23 +344,23 @@ export function TabEditorDialog({
         <DialogFooter>
           {step === "prompt" && (
             <Button variant="ghost" onClick={() => setStep("settings")}>
-              Voltar
+              {t("Voltar")}
             </Button>
           )}
           {step === "settings" ? (
             <Button type="submit" form={formId} disabled={writePrompt.isPending || saveTab.isPending}>
               {writePrompt.isPending ? (
                 <>
-                  <Loader2Icon className="animate-spin" /> A IA está escrevendo o prompt…
+                  <Loader2Icon className="animate-spin" /> {t("A IA está escrevendo o prompt…")}
                 </>
               ) : isEditing ? (
-                "Salvar"
+                t("Salvar")
               ) : hasAi ? (
                 <>
-                  <SparklesIcon /> Criar prompt com IA
+                  <SparklesIcon /> {t("Criar prompt com IA")}
                 </>
               ) : (
-                "Continuar"
+                t("Continuar")
               )}
             </Button>
           ) : (
@@ -361,7 +371,7 @@ export function TabEditorDialog({
                 if (data) void persist(data, prompt.trim(), hasAi ? "generated" : "manual");
               }}
             >
-              Salvar aba
+              {t("Salvar aba")}
             </Button>
           )}
         </DialogFooter>

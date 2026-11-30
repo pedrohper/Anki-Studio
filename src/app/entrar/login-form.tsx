@@ -2,6 +2,7 @@
 
 import { Loader2Icon, LockIcon } from "lucide-react";
 import { useId, useState } from "react";
+import { useT } from "@/components/app/common/i18n-provider";
 import { Logo } from "@/components/app/common/logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +16,7 @@ function returnPath(): string {
 }
 
 export function LoginForm() {
+  const t = useT();
   const id = useId();
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
@@ -28,7 +30,7 @@ export function LoginForm() {
       await api.login(pin);
       window.location.replace(returnPath());
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Não deu para entrar.");
+      setError(caught instanceof Error ? caught.message : t("Não deu para entrar."));
       setPin("");
       setPending(false);
     }
@@ -39,9 +41,9 @@ export function LoginForm() {
       <Logo />
       <div className="grid gap-1">
         <h1 className="flex items-center gap-2 font-semibold text-lg">
-          <LockIcon className="size-4 text-primary" /> Digite o seu PIN
+          <LockIcon className="size-4 text-primary" /> {t("Digite o seu PIN")}
         </h1>
-        <p className="text-muted-foreground text-sm">Use o PIN configurado neste servidor.</p>
+        <p className="text-muted-foreground text-sm">{t("Use o PIN configurado neste servidor.")}</p>
       </div>
       <div className="grid gap-2">
         <Label htmlFor={`${id}-pin`}>PIN</Label>
@@ -60,14 +62,14 @@ export function LoginForm() {
         />
         {error && (
           <p className="text-destructive text-sm" role="alert">
-            {error}
+            {t(error)}
           </p>
         )}
       </div>
       <Button type="submit" disabled={pending || pin.length < 4}>
-        {pending && <Loader2Icon className="animate-spin" />} Entrar
+        {pending && <Loader2Icon className="animate-spin" />} {t("Entrar")}
       </Button>
-      <p className="text-muted-foreground text-xs">A sessão dura até 30 dias e expira após 14 dias sem uso.</p>
+      <p className="text-muted-foreground text-xs">{t("A sessão dura até 30 dias e expira após 14 dias sem uso.")}</p>
     </form>
   );
 }

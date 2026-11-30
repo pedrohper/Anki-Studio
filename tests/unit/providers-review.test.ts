@@ -41,6 +41,7 @@ describe("resolveLlm", () => {
       model: "gpt-5-mini",
       baseURL: "https://api.openai.com/v1",
       apiKey: "sk-visitante",
+      locale: "en",
     });
   });
 

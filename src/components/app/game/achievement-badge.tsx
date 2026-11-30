@@ -1,5 +1,6 @@
 "use client";
 
+import { useLang, useT } from "@/components/app/common/i18n-provider";
 import type { AchievementProgress, Tier } from "@/lib/shared/achievements";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +15,8 @@ const TIER_RING: Record<Tier, string> = {
 
 /** Cartão de uma conquista: colorido e com brilho quando desbloqueada, cinza com progresso quando não. */
 export function AchievementBadge({ item, compact = false }: { item: AchievementProgress; compact?: boolean }) {
+  const t = useT();
+  const lang = useLang();
   const { achievement, value, progress, unlockedAt } = item;
   const done = Boolean(unlockedAt);
   const shown = Math.min(value, achievement.goal);
@@ -38,20 +41,20 @@ export function AchievementBadge({ item, compact = false }: { item: AchievementP
       <div className="grid min-w-0 gap-1">
         <div className="flex items-center gap-2">
           <span className={cn("truncate font-medium text-sm", !done && "text-muted-foreground")}>
-            {achievement.title}
+            {t(achievement.title)}
           </span>
           {!compact && (
             <span className="shrink-0 rounded-full border px-1.5 py-px text-[10px] text-muted-foreground uppercase tracking-wide">
-              {TIER_LABEL[achievement.tier]}
+              {t(TIER_LABEL[achievement.tier])}
             </span>
           )}
         </div>
-        <span className="text-muted-foreground text-xs">{achievement.description}</span>
+        <span className="text-muted-foreground text-xs">{t(achievement.description)}</span>
         {done ? (
           !compact &&
           unlockedAt && (
             <span className="text-emerald-600 text-xs dark:text-emerald-400">
-              Desbloqueada em {new Date(unlockedAt).toLocaleDateString("pt-BR")}
+              {t("Desbloqueada em {date}", { date: new Date(unlockedAt).toLocaleDateString(lang) })}
             </span>
           )
         ) : (
@@ -59,7 +62,7 @@ export function AchievementBadge({ item, compact = false }: { item: AchievementP
             <div
               className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
               role="progressbar"
-              aria-label={`Progresso de ${achievement.title}`}
+              aria-label={t("Progresso de {title}", { title: t(achievement.title) })}
               aria-valuenow={Math.round(progress * 100)}
               aria-valuemin={0}
               aria-valuemax={100}
@@ -70,7 +73,7 @@ export function AchievementBadge({ item, compact = false }: { item: AchievementP
               />
             </div>
             <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
-              {shown.toLocaleString("pt-BR")}/{achievement.goal.toLocaleString("pt-BR")}
+              {shown.toLocaleString(lang)}/{achievement.goal.toLocaleString(lang)}
             </span>
           </div>
         )}

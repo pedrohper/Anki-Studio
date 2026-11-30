@@ -1,3 +1,4 @@
+import { tc } from "@/lib/i18n/client";
 import type { PromptOrigin, Tab } from "@/lib/schemas/tab";
 import { createId, nowIso } from "@/lib/shared/id";
 
@@ -20,11 +21,17 @@ export function duplicateTab(tab: Tab): Tab {
   return {
     ...tab,
     id: createId(),
-    name: `${tab.name} (cópia)`.slice(0, 60),
+    name: tc("{name} (cópia)", { name: tab.name }).slice(0, 60),
     createdAt: now,
     updatedAt: now,
     promptVersions: [
-      { id: createId(), prompt: tab.systemPrompt, origin: "manual", createdAt: now, note: `Cópia de ${tab.name}` },
+      {
+        id: createId(),
+        prompt: tab.systemPrompt,
+        origin: "manual",
+        createdAt: now,
+        note: tc("Cópia de {name}", { name: tab.name }),
+      },
     ],
   };
 }

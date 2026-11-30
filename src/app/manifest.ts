@@ -9,8 +9,8 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Anki Studio",
     short_name: "Anki Studio",
-    description: "Flashcards com IA do seu jeito, direto para o Anki.",
-    lang: "pt-BR",
+    description: "AI flashcards your way, straight to Anki.",
+    lang: "en",
     start_url: "/",
     scope: "/",
     display: "standalone",

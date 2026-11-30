@@ -3,12 +3,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellIcon, BellOffIcon, Loader2Icon, SendIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
-import { toast } from "sonner";
+import { useT } from "@/components/app/common/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { api } from "@/lib/client/api";
+import { toast } from "@/lib/client/toast";
 
 /** Converte a chave VAPID (base64url) no formato que o navegador pede. */
 function keyToBytes(base64: string): Uint8Array<ArrayBuffer> {
@@ -34,7 +35,7 @@ function deviceLabel() {
       ? "iPhone"
       : /Windows/i.test(ua)
         ? "Windows"
-        : "Outro";
+        : "Other";
   const browser = /Edg\//.test(ua)
     ? "Edge"
     : /Chrome\//.test(ua)
@@ -50,6 +51,7 @@ function deviceLabel() {
  * do dia e a sequência. Cada aparelho ativa o seu.
  */
 export function ReminderSettings({ open }: { open: boolean }) {
+  const t = useT();
   const timeId = useId();
   const queryClient = useQueryClient();
   const { data: reminder, isLoading } = useQuery({ queryKey: ["reminder"], queryFn: api.reminder, enabled: open });
@@ -81,7 +83,7 @@ export function ReminderSettings({ open }: { open: boolean }) {
       }
       const permission = await Notification.requestPermission();
       if (permission !== "granted")
-        throw new Error("Permita as notificações para este site nas configurações do navegador.");
+        throw new Error(t("Permita as notificações para este site nas configurações do navegador."));
       const subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: keyToBytes(reminder?.publicKey ?? ""),
@@ -90,7 +92,7 @@ export function ReminderSettings({ open }: { open: boolean }) {
       setEndpoint(subscription.endpoint);
     },
     onSuccess: (_, on) => {
-      toast.success(on ? "Lembrete ativado neste aparelho" : "Lembrete desativado neste aparelho");
+      toast.success(on ? t("Lembrete ativado neste aparelho") : t("Lembrete desativado neste aparelho"));
       void refresh();
     },
     onError: (error) => toast.error(error.message),
@@ -104,18 +106,18 @@ export function ReminderSettings({ open }: { open: boolean }) {
 
   const test = useMutation({
     mutationFn: api.testReminder,
-    onSuccess: () => toast.success("Lembrete de teste enviado"),
+    onSuccess: () => toast.success(t("Lembrete de teste enviado")),
     onError: (error) => toast.error(error.message),
   });
 
-  if (isLoading) return <p className="text-muted-foreground text-sm">Carregando…</p>;
+  if (isLoading) return <p className="text-muted-foreground text-sm">{t("Carregando…")}</p>;
   if (!reminder) return null;
 
   return (
     <div className="grid gap-3 text-sm">
       <div className="flex flex-wrap items-end gap-4">
         <div className="grid gap-1.5">
-          <Label htmlFor={timeId}>Horário</Label>
+          <Label htmlFor={timeId}>{t("Horário")}</Label>
           <Input
             id={timeId}
             type="time"
@@ -130,7 +132,7 @@ export function ReminderSettings({ open }: { open: boolean }) {
         </div>
         <Label className="flex items-center gap-2 pb-2 font-normal">
           <Switch checked={reminder.enabled} onCheckedChange={(checked) => saveSettings.mutate({ enabled: checked })} />
-          Lembrete ligado
+          {t("Lembrete ligado")}
         </Label>
       </div>
 
@@ -150,25 +152,28 @@ export function ReminderSettings({ open }: { open: boolean }) {
             ) : (
               <BellIcon />
             )}
-            {subscribedHere ? "Parar neste aparelho" : "Receber neste aparelho"}
+            {subscribedHere ? t("Parar neste aparelho") : t("Receber neste aparelho")}
           </Button>
           {reminder.endpoints.length > 0 && (
             <Button size="sm" variant="ghost" onClick={() => test.mutate()} disabled={test.isPending}>
-              <SendIcon /> Mandar um teste
+              <SendIcon /> {t("Mandar um teste")}
             </Button>
           )}
         </div>
       ) : (
         <p className="text-muted-foreground">
-          Para receber no celular, abra o Anki Studio pelo link de fora de casa (https): o navegador só permite
-          notificações em sites seguros.
+          {t(
+            "Para receber no celular, abra o Anki Studio pelo link de fora de casa (https): o navegador só permite notificações em sites seguros.",
+          )}
         </p>
       )}
       <p className="text-muted-foreground text-xs">
         {reminder.endpoints.length === 0
-          ? "Nenhum aparelho recebe ainda."
-          : `${reminder.endpoints.length} ${reminder.endpoints.length === 1 ? "aparelho recebe" : "aparelhos recebem"}.`}{" "}
-        O PC precisa estar ligado com o Anki Studio aberto. Se você já zerou o dia, o lembrete não é enviado.
+          ? t("Nenhum aparelho recebe ainda.")
+          : reminder.endpoints.length === 1
+            ? t("1 aparelho recebe.")
+            : t("{n} aparelhos recebem.", { n: reminder.endpoints.length })}{" "}
+        {t("O PC precisa estar ligado com o Anki Studio aberto. Se você já zerou o dia, o lembrete não é enviado.")}
       </p>
     </div>
   );

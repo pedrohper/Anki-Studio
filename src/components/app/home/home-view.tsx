@@ -10,6 +10,7 @@ import {
   SparklesIcon,
   TargetIcon,
 } from "lucide-react";
+import { useLang, useT } from "@/components/app/common/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -68,6 +69,8 @@ export function HomeView({
   onImportDecks: () => void;
   onOpenSettings: () => void;
 }) {
+  const t = useT();
+  const lang = useLang();
   const { userName } = useSettings();
   const { data: anki } = useAnkiStatus();
   const { client } = useAnkiClient();
@@ -93,10 +96,10 @@ export function HomeView({
     <div className="grid gap-6">
       <header className="grid gap-2">
         <p className="text-muted-foreground text-sm">
-          {new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}
+          {new Date().toLocaleDateString(lang, { weekday: "long", day: "numeric", month: "long" })}
         </p>
         <h1 className="font-semibold text-3xl tracking-tight" data-testid="greeting">
-          {greetingFor()}
+          {t(greetingFor())}
           {name ? `, ${name}` : ""}!
         </h1>
         {connected ? (
@@ -104,19 +107,23 @@ export function HomeView({
             <Skeleton className="h-6 w-72" />
           ) : due.total > 0 ? (
             <p className="text-lg">
-              Você tem{" "}
-              <span className="font-semibold text-primary tabular-nums">{due.total.toLocaleString("pt-BR")}</span>{" "}
-              {due.total === 1 ? "flashcard" : "flashcards"} para revisar hoje
+              {t("Você tem")}{" "}
+              <span className="font-semibold text-primary tabular-nums">{due.total.toLocaleString(lang)}</span>{" "}
+              {due.total === 1 ? t("flashcard para revisar hoje") : t("flashcards para revisar hoje")}
               <span className="block text-muted-foreground text-sm">
-                {due.reviewCount} revisões · {due.learnCount} aprendendo · {due.newCount} novos
+                {t("{review} revisões · {learn} aprendendo · {fresh} novos", {
+                  review: due.reviewCount,
+                  learn: due.learnCount,
+                  fresh: due.newCount,
+                })}
               </span>
             </p>
           ) : (
-            <p className="text-lg">Nada pendente no Anki hoje. Que tal aprender algo novo?</p>
+            <p className="text-lg">{t("Nada pendente no Anki hoje. Que tal aprender algo novo?")}</p>
           )
         ) : (
           <p className="text-muted-foreground">
-            Abra o Anki Desktop para ver quantos cards você tem para revisar hoje.
+            {t("Abra o Anki Desktop para ver quantos cards você tem para revisar hoje.")}
           </p>
         )}
         {!name && (
@@ -125,13 +132,13 @@ export function HomeView({
             className="justify-self-start text-primary text-sm hover:underline"
             onClick={onOpenSettings}
           >
-            Como você quer ser chamado?
+            {t("Como você quer ser chamado?")}
           </button>
         )}
         {connected && due.total > 0 && (
           <div>
             <Button size="sm" variant="outline" onClick={() => client.invoke("guiDeckBrowser").catch(() => undefined)}>
-              <BookOpenIcon /> Abrir o Anki para estudar
+              <BookOpenIcon /> {t("Abrir o Anki para estudar")}
             </Button>
           </div>
         )}
@@ -144,13 +151,13 @@ export function HomeView({
         >
           <PlugIcon className="size-5 text-amber-600 dark:text-amber-400" />
           <p className="min-w-0 flex-1">
-            <span className="block font-medium">Seu Anki ainda não está conectado</span>
+            <span className="block font-medium">{t("Seu Anki ainda não está conectado")}</span>
             <span className="text-muted-foreground">
-              Instale o complemento AnkiConnect (uma vez só) para mandar cards direto para os seus baralhos.
+              {t("Instale o complemento AnkiConnect (uma vez só) para mandar cards direto para os seus baralhos.")}
             </span>
           </p>
           <Button size="sm" onClick={onOpenAnkiHelp}>
-            Conectar o Anki (2 min)
+            {t("Conectar o Anki (2 min)")}
           </Button>
         </div>
       )}
@@ -160,18 +167,22 @@ export function HomeView({
       <LevelCard onOpenAchievements={onOpenAchievements} />
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <StatTile icon={RotateCcwIcon} label="Revisões hoje" value={connected ? today.toLocaleString("pt-BR") : "–"} />
+        <StatTile
+          icon={RotateCcwIcon}
+          label={t("Revisões hoje")}
+          value={connected ? today.toLocaleString(lang) : "–"}
+        />
         <StatTile
           icon={FlameIcon}
-          label="Sequência"
-          value={connected ? `${streak} ${streak === 1 ? "dia" : "dias"}` : "–"}
-          hint={connected ? (streak > 0 ? "dias seguidos estudando" : "revise hoje para começar") : undefined}
+          label={t("Sequência")}
+          value={connected ? (streak === 1 ? t("1 dia") : t("{n} dias", { n: streak })) : "–"}
+          hint={connected ? (streak > 0 ? t("dias seguidos estudando") : t("revise hoje para começar")) : undefined}
         />
         <StatTile
           icon={SparklesIcon}
-          label="Cards criados"
-          value={createdThisWeek.toLocaleString("pt-BR")}
-          hint="nos últimos 7 dias"
+          label={t("Cards criados")}
+          value={createdThisWeek.toLocaleString(lang)}
+          hint={t("nos últimos 7 dias")}
         />
       </div>
 
@@ -180,12 +191,12 @@ export function HomeView({
           <LayersIcon className="size-5 text-primary" />
           <p className="min-w-0 flex-1">
             {decksWithoutTab.length === 1
-              ? `O baralho ${decksWithoutTab[0]?.root} ainda não tem aba.`
-              : `${decksWithoutTab.length} baralhos do seu Anki ainda não têm aba.`}{" "}
-            A IA lê cada um e cria a aba com o prompt certo.
+              ? t("O baralho {deck} ainda não tem aba.", { deck: decksWithoutTab[0]?.root ?? "" })
+              : t("{n} baralhos do seu Anki ainda não têm aba.", { n: decksWithoutTab.length })}{" "}
+            {t("A IA lê cada um e cria a aba com o prompt certo.")}
           </p>
           <Button size="sm" onClick={onImportDecks}>
-            Transformar em abas
+            {t("Transformar em abas")}
           </Button>
         </div>
       )}
@@ -193,8 +204,8 @@ export function HomeView({
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Revisões nos últimos 30 dias</CardTitle>
-            <CardDescription>Contadas pelo próprio Anki.</CardDescription>
+            <CardTitle className="text-base">{t("Revisões nos últimos 30 dias")}</CardTitle>
+            <CardDescription>{t("Contadas pelo próprio Anki.")}</CardDescription>
           </CardHeader>
           <CardContent>
             {connected ? (
@@ -204,18 +215,20 @@ export function HomeView({
                 <ReviewsChart days={days} />
               )
             ) : (
-              <p className="py-10 text-center text-muted-foreground text-sm">Conecte o Anki para ver o gráfico.</p>
+              <p className="py-10 text-center text-muted-foreground text-sm">
+                {t("Conecte o Anki para ver o gráfico.")}
+              </p>
             )}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Para hoje, por baralho</CardTitle>
+            <CardTitle className="text-base">{t("Para hoje, por baralho")}</CardTitle>
           </CardHeader>
           <CardContent>
             {!connected ? (
-              <p className="text-muted-foreground text-sm">Sem conexão com o Anki.</p>
+              <p className="text-muted-foreground text-sm">{t("Sem conexão com o Anki.")}</p>
             ) : (
               <ul className="grid gap-2" data-testid="deck-due-list">
                 {(dashboard?.stats ?? []).slice(0, 8).map((stat) => {
@@ -226,14 +239,18 @@ export function HomeView({
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{stat.name}</span>
                         <span className="text-muted-foreground text-xs">
-                          {stat.reviewCount} revisões · {stat.learnCount} aprendendo · {stat.newCount} novos
+                          {t("{review} revisões · {learn} aprendendo · {fresh} novos", {
+                            review: stat.reviewCount,
+                            learn: stat.learnCount,
+                            fresh: stat.newCount,
+                          })}
                         </span>
                       </span>
                       <span className="font-semibold tabular-nums">{total}</span>
                       <span className="flex gap-1">
                         {tab && (
                           <Button size="xs" variant="ghost" onClick={() => onOpenTab(tab.id)}>
-                            Aba
+                            {t("Aba")}
                           </Button>
                         )}
                         <Button
@@ -241,14 +258,14 @@ export function HomeView({
                           variant="outline"
                           onClick={() => openDeckInAnki(client, stat.name).catch(() => undefined)}
                         >
-                          Estudar
+                          {t("Estudar")}
                         </Button>
                       </span>
                     </li>
                   );
                 })}
                 {dashboard?.stats.length === 0 && (
-                  <li className="text-muted-foreground text-sm">Nenhum baralho encontrado.</li>
+                  <li className="text-muted-foreground text-sm">{t("Nenhum baralho encontrado.")}</li>
                 )}
               </ul>
             )}
@@ -260,16 +277,16 @@ export function HomeView({
         <CardHeader className="flex flex-row items-start justify-between gap-3">
           <div className="grid gap-1">
             <CardTitle className="flex items-center gap-2 text-base">
-              <TargetIcon className="size-4 text-amber-600" /> É bom revisar mais isto
+              <TargetIcon className="size-4 text-amber-600" /> {t("É bom revisar mais isto")}
             </CardTitle>
             <CardDescription>
               {weak?.analysis
                 ? weak.analysis.summary
-                : "A IA analisa os cards que você mais erra e mostra os temas que pedem atenção."}
+                : t("A IA analisa os cards que você mais erra e mostra os temas que pedem atenção.")}
             </CardDescription>
           </div>
           <Button size="sm" variant="outline" onClick={onOpenWeakSpots}>
-            {weak?.analysis ? "Ver tudo" : "Descobrir"}
+            {weak?.analysis ? t("Ver tudo") : t("Descobrir")}
           </Button>
         </CardHeader>
         {weak?.analysis && weak.analysis.themes.length > 0 && (
@@ -285,7 +302,7 @@ export function HomeView({
 
       {tabs.length === 0 && (
         <Button className="justify-self-start" onClick={onImportDecks}>
-          <PlusIcon /> Criar abas
+          <PlusIcon /> {t("Criar abas")}
         </Button>
       )}
     </div>

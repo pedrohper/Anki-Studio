@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { useT } from "@/components/app/common/i18n-provider";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppConfig, useModelList, useProviderAccess } from "@/hooks/use-studio";
@@ -22,6 +23,7 @@ export function ModelPicker({
   onChange: (value: ModelRef) => void;
   label?: string;
 }) {
+  const t = useT();
   const id = useId();
   const { data: config } = useAppConfig();
   const hasAccess = useProviderAccess();
@@ -35,7 +37,7 @@ export function ModelPicker({
     <div className="grid gap-3">
       <div className="grid gap-3 sm:grid-cols-[minmax(0,12rem)_1fr]">
         <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-provider`}>{label ?? "Provedor"}</Label>
+          <Label htmlFor={`${id}-provider`}>{label ?? t("Provedor")}</Label>
           <select
             id={`${id}-provider`}
             className="h-8 rounded-lg border bg-background px-2 text-sm"
@@ -55,7 +57,7 @@ export function ModelPicker({
         <div className="grid gap-1.5 rounded-lg border border-dashed p-3">
           <p className="text-sm">
             <span className="font-medium">{info.name}:</span>{" "}
-            <span className="text-muted-foreground">{info.tagline}</span>
+            <span className="text-muted-foreground">{t(info.tagline)}</span>
           </p>
           <ProviderFacts provider={value.provider} />
           <KeyField provider={value.provider} />
@@ -63,7 +65,7 @@ export function ModelPicker({
       )}
       {!access && info.keyless && (
         <p className="text-muted-foreground text-sm">
-          Abra o Ollama no seu computador para listar os modelos instalados.
+          {t("Abra o Ollama no seu computador para listar os modelos instalados.")}
         </p>
       )}
     </div>
@@ -80,6 +82,7 @@ export function ModelField({
   onChange: (value: ModelRef) => void;
   className?: string;
 }) {
+  const t = useT();
   const id = useId();
   const hasAccess = useProviderAccess();
   const access = hasAccess(value.provider);
@@ -88,12 +91,12 @@ export function ModelField({
 
   return (
     <div className={cn("grid gap-1.5", className)}>
-      <Label htmlFor={`${id}-model`}>Modelo</Label>
+      <Label htmlFor={`${id}-model`}>{t("Modelo")}</Label>
       <Input
         id={`${id}-model`}
         list={`${id}-models`}
         value={value.model}
-        placeholder={info.defaultModel ? `Padrão: ${info.defaultModel}` : "Escolha um modelo"}
+        placeholder={info.defaultModel ? t("Padrão: {model}", { model: info.defaultModel }) : t("Escolha um modelo")}
         onChange={(event) => onChange({ ...value, model: event.target.value })}
       />
       <datalist id={`${id}-models`}>
@@ -103,12 +106,12 @@ export function ModelField({
       </datalist>
       <p className="text-muted-foreground text-xs">
         {!access
-          ? "Configure a chave para ver os modelos."
+          ? t("Configure a chave para ver os modelos.")
           : models.isPending
-            ? "Carregando modelos…"
+            ? t("Carregando modelos…")
             : models.error
-              ? `Não consegui listar os modelos: ${models.error.message}`
-              : `${models.data?.length ?? 0} modelos disponíveis.${info.defaultModel ? " Deixe vazio para usar o padrão." : ""}`}
+              ? t("Não consegui listar os modelos: {error}", { error: t(models.error.message) })
+              : `${t("{n} modelos disponíveis.", { n: models.data?.length ?? 0 })}${info.defaultModel ? ` ${t("Deixe vazio para usar o padrão.")}` : ""}`}
       </p>
     </div>
   );

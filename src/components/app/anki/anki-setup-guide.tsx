@@ -9,6 +9,7 @@ import {
   RotateCcwIcon,
 } from "lucide-react";
 import { useEffect } from "react";
+import { useLocale, useT } from "@/components/app/common/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useAnkiStatus } from "@/hooks/use-studio";
 import { cn } from "@/lib/utils";
@@ -55,11 +56,19 @@ function CodeLine({ value, copyLabel, big = false }: { value: string; copyLabel:
 
 /** Nome do botão/menu em português com o equivalente em inglês. */
 function Ui({ pt, en }: { pt: string; en: string }) {
+  // Fora do português, mostra o nome do menu em inglês (o Anki usa a tradução do sistema).
+  if (useLocale() !== "pt") return <strong className="whitespace-nowrap font-medium text-foreground">{en}</strong>;
   return (
     <span className="whitespace-nowrap">
       <strong className="font-medium text-foreground">{pt}</strong> <span className="text-xs">({en})</span>
     </span>
   );
+}
+
+/** Rótulo da tela simulada do Anki no idioma da interface. */
+function useAnkiUi() {
+  const locale = useLocale();
+  return (pt: string, en: string) => (locale === "pt" ? pt : en);
 }
 
 /** Janelinha desenhada imitando o Anki, só para mostrar onde clicar. */
@@ -97,6 +106,7 @@ function Target({ children, className }: { children: React.ReactNode; className?
 
 /** Confere o AnkiConnect a cada 3 s enquanto o tutorial estiver aberto. */
 function LiveCheck() {
+  const t = useT();
   const { data, refetch, isFetching } = useAnkiStatus();
   const connected = data?.connected ?? false;
   useEffect(() => {
@@ -123,12 +133,12 @@ function LiveCheck() {
       )}
       <span className="flex-1 font-medium">
         {connected
-          ? `Pronto! Anki conectado com ${data?.decks.length ?? 0} baralhos.`
-          : "Esperando o Anki… assim que você terminar os passos, isto fica verde sozinho."}
+          ? t("Pronto! Anki conectado com {n} baralhos.", { n: data?.decks.length ?? 0 })
+          : t("Esperando o Anki… assim que você terminar os passos, isto fica verde sozinho.")}
       </span>
       {!connected && (
         <Button size="sm" variant="outline" onClick={() => refetch()} disabled={isFetching}>
-          Testar agora
+          {t("Testar agora")}
         </Button>
       )}
     </output>
@@ -145,6 +155,8 @@ export function AnkiSetupGuide({
   /** Mostra no fim um aviso que fica verde quando o Anki conecta. */
   liveCheck?: boolean;
 }) {
+  const t = useT();
+  const ui = useAnkiUi();
   const origin = typeof window === "undefined" ? "https://seu-site" : window.location.origin;
   const corsLine = `"webCorsOriginList": ${JSON.stringify(["http://localhost", origin])}`;
   const isMac = typeof navigator !== "undefined" && /Mac/i.test(navigator.userAgent);
@@ -153,10 +165,10 @@ export function AnkiSetupGuide({
   return (
     <div className={cn("grid gap-6", className)}>
       <ol className="grid gap-7" data-testid="anki-setup-guide">
-        <Step number={1} title="Instale o Anki no computador">
+        <Step number={1} title={t("Instale o Anki no computador")}>
           <p>
-            Precisa ser o <strong className="text-foreground">Anki Desktop</strong> (Windows, Mac ou Linux). O site
-            AnkiWeb e o app do celular não servem para isto. É grátis:
+            {t("Precisa ser o")} <strong className="text-foreground">Anki Desktop</strong>{" "}
+            {t("(Windows, Mac ou Linux). O site AnkiWeb e o app do celular não servem para isto. É grátis:")}
           </p>
           <div>
             <a
@@ -165,92 +177,107 @@ export function AnkiSetupGuide({
               rel="noreferrer"
               className={buttonVariants({ size: "sm" })}
             >
-              Baixar o Anki <ExternalLinkIcon />
+              {t("Baixar o Anki")} <ExternalLinkIcon />
             </a>
           </div>
-          <p>Já tem? Só abra o Anki e siga para o passo 2.</p>
+          <p>{t("Já tem? Só abra o Anki e siga para o passo 2.")}</p>
         </Step>
 
-        <Step number={2} title="Abra a janela de complementos">
+        <Step number={2} title={t("Abra a janela de complementos")}>
           <p>
-            No menu de cima do Anki, clique em <Ui pt="Ferramentas" en="Tools" /> e depois em{" "}
-            <Ui pt="Complementos" en="Add-ons" />. Atalho:{" "}
+            {t("No menu de cima do Anki, clique em")} <Ui pt="Ferramentas" en="Tools" /> {t("e depois em")}{" "}
+            <Ui pt="Complementos" en="Add-ons" />. {t("Atalho:")}{" "}
             <kbd className="rounded border px-1 font-mono">{shortcut}</kbd>.
           </p>
           <MockWindow title="Anki">
             <div className="flex gap-3 border-b px-2.5 py-1 text-muted-foreground">
-              <span>Arquivo</span>
-              <span>Editar</span>
-              <span>Ver</span>
-              <span className="rounded bg-muted px-1 text-foreground">Ferramentas</span>
-              <span>Ajuda</span>
+              <span>{ui("Arquivo", "File")}</span>
+              <span>{ui("Editar", "Edit")}</span>
+              <span>{ui("Ver", "View")}</span>
+              <span className="rounded bg-muted px-1 text-foreground">{ui("Ferramentas", "Tools")}</span>
+              <span>{ui("Ajuda", "Help")}</span>
             </div>
             <div className="ml-[9.5rem] w-44 -translate-y-px rounded-b border border-t-0 bg-background p-1 shadow-sm">
-              <p className="px-1.5 py-1 text-muted-foreground">Estudo filtrado…</p>
-              <p className="px-1.5 py-1 text-muted-foreground">Gerenciar tipos de nota</p>
+              <p className="px-1.5 py-1 text-muted-foreground">{ui("Estudo filtrado…", "Create Filtered Deck…")}</p>
+              <p className="px-1.5 py-1 text-muted-foreground">{ui("Gerenciar tipos de nota", "Manage Note Types")}</p>
               <p className="px-1 py-1">
-                <Target>Complementos</Target>
+                <Target>{ui("Complementos", "Add-ons")}</Target>
               </p>
-              <p className="px-1.5 py-1 text-muted-foreground">Preferências…</p>
+              <p className="px-1.5 py-1 text-muted-foreground">{ui("Preferências…", "Preferences…")}</p>
             </div>
           </MockWindow>
         </Step>
 
-        <Step number={3} title="Clique em “Obter complementos…”">
+        <Step number={3} title={t("Clique em “{label}”", { label: ui("Obter complementos…", "Get Add-ons…") })}>
           <p>
-            Na janela que abrir, o botão fica do lado direito: <Ui pt="Obter complementos…" en="Get Add-ons…" />.
+            {t("Na janela que abrir, o botão fica do lado direito:")} <Ui pt="Obter complementos…" en="Get Add-ons…" />.
           </p>
-          <MockWindow title="Complementos">
+          <MockWindow title={ui("Complementos", "Add-ons")}>
             <div className="grid grid-cols-[1fr_auto] gap-3 p-3">
               <div className="h-20 rounded border bg-muted/40" />
               <div className="grid content-start gap-1.5">
-                <Target>Obter complementos…</Target>
-                <span className="rounded border px-1.5 py-0.5 text-muted-foreground">Verificar atualizações</span>
-                <span className="rounded border px-1.5 py-0.5 text-muted-foreground">Configurar</span>
+                <Target>{ui("Obter complementos…", "Get Add-ons…")}</Target>
+                <span className="rounded border px-1.5 py-0.5 text-muted-foreground">
+                  {ui("Verificar atualizações", "Check for Updates")}
+                </span>
+                <span className="rounded border px-1.5 py-0.5 text-muted-foreground">{ui("Configurar", "Config")}</span>
               </div>
             </div>
           </MockWindow>
         </Step>
 
-        <Step number={4} title="Cole o código do AnkiConnect e clique em OK">
-          <p>Copie o código abaixo, cole no campo “Código” e clique em OK. O Anki baixa sozinho.</p>
-          <CodeLine value={ANKI_CONNECT_CODE} copyLabel="Copiar código do AnkiConnect" big />
-          <MockWindow title="Instalar complemento">
+        <Step number={4} title={t("Cole o código do AnkiConnect e clique em OK")}>
+          <p>{t("Copie o código abaixo, cole no campo “Código” e clique em OK. O Anki baixa sozinho.")}</p>
+          <CodeLine value={ANKI_CONNECT_CODE} copyLabel={t("Copiar código do AnkiConnect")} big />
+          <MockWindow title={ui("Instalar complemento", "Install Add-on")}>
             <div className="grid gap-2 p-3">
-              <span className="text-muted-foreground">Para navegar pelos complementos, visite o site.</span>
+              <span className="text-muted-foreground">
+                {ui(
+                  "Para navegar pelos complementos, visite o site.",
+                  "To browse add-ons, please visit the add-on website.",
+                )}
+              </span>
               <div className="flex items-center gap-2">
-                <span>Código:</span>
+                <span>{ui("Código:", "Code:")}</span>
                 <span className="flex-1 rounded border bg-muted/40 px-2 py-0.5 font-mono">{ANKI_CONNECT_CODE}</span>
               </div>
               <div className="flex justify-end gap-2">
-                <span className="rounded border px-2 py-0.5 text-muted-foreground">Cancelar</span>
+                <span className="rounded border px-2 py-0.5 text-muted-foreground">{ui("Cancelar", "Cancel")}</span>
                 <Target>OK</Target>
               </div>
             </div>
           </MockWindow>
-          <p className="text-xs">Se aparecer um aviso perguntando se quer instalar, clique em Sim.</p>
+          <p className="text-xs">{t("Se aparecer um aviso perguntando se quer instalar, clique em Sim.")}</p>
         </Step>
 
-        <Step number={5} title="Feche e abra o Anki de novo">
+        <Step number={5} title={t("Feche e abra o Anki de novo")}>
           <p className="flex items-start gap-2">
             <RotateCcwIcon className="mt-0.5 size-4 shrink-0 text-primary" />
             <span>
-              O complemento só liga depois de reiniciar. Feche o Anki por completo (não é só minimizar) e abra de novo.
-              Depois disso, <strong className="text-foreground">deixe o Anki aberto</strong> enquanto usa o Anki Studio.
+              {t(
+                "O complemento só liga depois de reiniciar. Feche o Anki por completo (não é só minimizar) e abra de novo.",
+              )}{" "}
+              {t("Depois disso,")} <strong className="text-foreground">{t("deixe o Anki aberto")}</strong>{" "}
+              {t("enquanto usa o Anki Studio.")}
             </span>
           </p>
         </Step>
 
         {mode !== "proxy" && (
-          <Step number={6} title="Libere este site no AnkiConnect">
+          <Step number={6} title={t("Libere este site no AnkiConnect")}>
             <p>
-              Como você está usando o site pela internet, o AnkiConnect precisa saber que pode confiar nele. No Anki:{" "}
-              <Ui pt="Ferramentas › Complementos" en="Tools › Add-ons" />, selecione{" "}
-              <strong className="text-foreground">AnkiConnect</strong>, clique em <Ui pt="Configurar" en="Config" /> e
-              troque a linha <code className="font-mono text-foreground">webCorsOriginList</code> por esta:
+              {t(
+                "Como você está usando o site pela internet, o AnkiConnect precisa saber que pode confiar nele. No Anki:",
+              )}{" "}
+              <Ui pt="Ferramentas › Complementos" en="Tools › Add-ons" />, {t("selecione")}{" "}
+              <strong className="text-foreground">AnkiConnect</strong>, {t("clique em")}{" "}
+              <Ui pt="Configurar" en="Config" /> {t("e troque a linha")}{" "}
+              <code className="font-mono text-foreground">webCorsOriginList</code> {t("por esta:")}
             </p>
-            <CodeLine value={corsLine} copyLabel="Copiar configuração de CORS" />
-            <p className="text-xs">Salve, reinicie o Anki e, se o navegador pedir para acessar a rede local, aceite.</p>
+            <CodeLine value={corsLine} copyLabel={t("Copiar configuração de CORS")} />
+            <p className="text-xs">
+              {t("Salve, reinicie o Anki e, se o navegador pedir para acessar a rede local, aceite.")}
+            </p>
           </Step>
         )}
       </ol>
@@ -259,19 +286,26 @@ export function AnkiSetupGuide({
 
       <details className="rounded-xl border p-4 text-sm">
         <summary className="flex cursor-pointer items-center gap-2 font-medium">
-          <AlertTriangleIcon className="size-4 text-amber-500" /> Fiz tudo e não conecta
+          <AlertTriangleIcon className="size-4 text-amber-500" /> {t("Fiz tudo e não conecta")}
         </summary>
         <ul className="mt-3 grid list-disc gap-1.5 pl-5 text-muted-foreground">
-          <li>O Anki está aberto? Ele precisa ficar aberto (pode estar em segundo plano).</li>
-          <li>Reiniciou o Anki depois de instalar? Sem reiniciar, o complemento não liga.</li>
+          <li>{t("O Anki está aberto? Ele precisa ficar aberto (pode estar em segundo plano).")}</li>
+          <li>{t("Reiniciou o Anki depois de instalar? Sem reiniciar, o complemento não liga.")}</li>
           <li>
-            Em <Ui pt="Ferramentas › Complementos" en="Tools › Add-ons" /> deve aparecer <strong>AnkiConnect</strong> na
-            lista, sem estar desativado. Se estiver com “(desativado)”, selecione e clique em “Ativar/Desativar”.
+            {t("Em")} <Ui pt="Ferramentas › Complementos" en="Tools › Add-ons" /> {t("deve aparecer")}{" "}
+            <strong>AnkiConnect</strong>{" "}
+            {t(
+              "na lista, sem estar desativado. Se estiver com “(desativado)”, selecione e clique em “Ativar/Desativar”.",
+            )}
           </li>
-          <li>Anki muito antigo? Atualize para a versão mais nova em apps.ankiweb.net.</li>
-          <li>Antivírus ou firewall pode bloquear a porta 8765 do AnkiConnect: permita o Anki.</li>
-          {isMac && <li>No Mac, não deixe o Anki minimizado por muito tempo: o macOS pode pausar o complemento.</li>}
-          <li>Sem Anki no computador? Tudo bem: use o botão “Baixar .apkg” e importe no Anki (até no celular).</li>
+          <li>{t("Anki muito antigo? Atualize para a versão mais nova em apps.ankiweb.net.")}</li>
+          <li>{t("Antivírus ou firewall pode bloquear a porta 8765 do AnkiConnect: permita o Anki.")}</li>
+          {isMac && (
+            <li>{t("No Mac, não deixe o Anki minimizado por muito tempo: o macOS pode pausar o complemento.")}</li>
+          )}
+          <li>
+            {t("Sem Anki no computador? Tudo bem: use o botão “Baixar .apkg” e importe no Anki (até no celular).")}
+          </li>
         </ul>
       </details>
     </div>

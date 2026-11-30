@@ -1,18 +1,19 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useLang, useT } from "@/components/app/common/i18n-provider";
 import type { DayCount } from "@/lib/shared/stats";
 
 const WIDTH = 640;
 const HEIGHT = 180;
 const PAD = { top: 18, right: 8, bottom: 24, left: 34 };
 
-const formatDay = (iso: string, style: "short" | "long" = "short") => {
+const formatDay = (lang: string, iso: string, style: "short" | "long" = "short") => {
   const [y, m, d] = iso.split("-").map(Number);
   const date = new Date(y ?? 2000, (m ?? 1) - 1, d ?? 1);
   return style === "short"
-    ? date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })
-    : date.toLocaleDateString("pt-BR", { weekday: "short", day: "numeric", month: "short" });
+    ? date.toLocaleDateString(lang, { day: "2-digit", month: "2-digit" })
+    : date.toLocaleDateString(lang, { weekday: "short", day: "numeric", month: "short" });
 };
 
 /** Arredonda o topo do eixo para um número "limpo" (5, 10, 20, 50, 100...). */
@@ -30,6 +31,8 @@ function niceMax(value: number): number {
  */
 export function ReviewsChart({ days }: { days: DayCount[] }) {
   const id = useId();
+  const t = useT();
+  const lang = useLang();
   const [hover, setHover] = useState<number | null>(null);
   const max = niceMax(Math.max(0, ...days.map((day) => day.count)));
   const plotW = WIDTH - PAD.left - PAD.right;
@@ -50,10 +53,13 @@ export function ReviewsChart({ days }: { days: DayCount[] }) {
         aria-labelledby={`${id}-desc`}
         onPointerLeave={() => setHover(null)}
       >
-        <title>Revisões por dia</title>
+        <title>{t("Revisões por dia")}</title>
         <desc id={`${id}-desc`}>
-          Revisões por dia nos últimos {days.length} dias; o maior foi {days[peak]?.count ?? 0} em{" "}
-          {days[peak] ? formatDay(days[peak].date, "long") : ""}.
+          {t("Revisões por dia nos últimos {n} dias; o maior foi {max} em {day}.", {
+            n: days.length,
+            max: days[peak]?.count ?? 0,
+            day: days[peak] ? formatDay(lang, days[peak].date, "long") : "",
+          })}
         </desc>
         {ticks.map((tick) => (
           <g key={tick}>
@@ -72,7 +78,7 @@ export function ReviewsChart({ days }: { days: DayCount[] }) {
               textAnchor="end"
               className="fill-muted-foreground text-[10px]"
             >
-              {tick.toLocaleString("pt-BR")}
+              {tick.toLocaleString(lang)}
             </text>
           </g>
         ))}
@@ -111,7 +117,7 @@ export function ReviewsChart({ days }: { days: DayCount[] }) {
               textAnchor="middle"
               className="fill-muted-foreground text-[10px]"
             >
-              {index === days.length - 1 ? "hoje" : formatDay(days[index].date)}
+              {index === days.length - 1 ? t("hoje") : formatDay(lang, days[index].date)}
             </text>
           ) : null,
         )}
@@ -121,25 +127,25 @@ export function ReviewsChart({ days }: { days: DayCount[] }) {
           className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-md border bg-popover px-2.5 py-1.5 text-xs shadow-md"
           style={{ left: `${((PAD.left + slot * hover + slot / 2) / WIDTH) * 100}%` }}
         >
-          <span className="font-semibold">{hovered.count.toLocaleString("pt-BR")}</span>{" "}
+          <span className="font-semibold">{hovered.count.toLocaleString(lang)}</span>{" "}
           <span className="text-muted-foreground">
-            {hovered.count === 1 ? "revisão" : "revisões"} · {formatDay(hovered.date, "long")}
+            {hovered.count === 1 ? t("revisão") : t("revisões")} · {formatDay(lang, hovered.date, "long")}
           </span>
         </div>
       )}
       <details className="mt-2 text-muted-foreground text-xs">
-        <summary className="cursor-pointer">Ver em tabela</summary>
+        <summary className="cursor-pointer">{t("Ver em tabela")}</summary>
         <table className="mt-2 w-full text-left">
           <thead>
             <tr>
-              <th className="font-medium">Dia</th>
-              <th className="text-right font-medium">Revisões</th>
+              <th className="font-medium">{t("Dia")}</th>
+              <th className="text-right font-medium">{t("Revisões")}</th>
             </tr>
           </thead>
           <tbody>
             {days.map((day) => (
               <tr key={day.date}>
-                <td>{formatDay(day.date, "long")}</td>
+                <td>{formatDay(lang, day.date, "long")}</td>
                 <td className="text-right tabular-nums">{day.count}</td>
               </tr>
             ))}

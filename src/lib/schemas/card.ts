@@ -29,10 +29,11 @@ export function cardEditError(card: Card): string | undefined {
   return cardContentError(card);
 }
 
-export function withCardSource(back: string, sourceLabel: string): string {
+/** `sourceWord` é o rótulo no idioma da interface ("Fonte", "Source"). */
+export function withCardSource(back: string, sourceLabel: string, sourceWord = "Fonte"): string {
   if (!sourceLabel) return back;
   const source = sourceLabel.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-  return `${back}${back ? "<br>" : ""}<small>Fonte: ${source}</small>`;
+  return `${back}${back ? "<br>" : ""}<small>${sourceWord}: ${source}</small>`;
 }
 
 /** Card como a IA devolve: mais tolerante, normalizado depois no servidor. */

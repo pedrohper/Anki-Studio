@@ -11,7 +11,7 @@ import {
   TargetIcon,
 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
+import { useLang, useT } from "@/components/app/common/i18n-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,6 +19,8 @@ import { useAnkiClient, useAnkiStatus, useEffectiveModels, useHasAiAccess, useTa
 import { openDeckInAnki, type StruggleCard, struggleCards } from "@/lib/client/anki-connect";
 import { api } from "@/lib/client/api";
 import { getKv, setKv } from "@/lib/client/db";
+import { toast } from "@/lib/client/toast";
+import { tc } from "@/lib/i18n/client";
 import type { WeakSpotsResponse, WeakTheme } from "@/lib/schemas/api";
 import type { Tab } from "@/lib/schemas/tab";
 import { groupDecks } from "@/lib/shared/decks";
@@ -51,7 +53,13 @@ export function reinforcementDraft(theme: WeakTheme, cards: StruggleCard[]): Gen
     )
     .join("\n");
   const material = `TEMA QUE A PESSOA ERRA: ${theme.title}\nPOR QUE: ${theme.why}\nDICAS: ${theme.tips.join(" | ")}\n\nCARDS QUE ELA ERRA:\n${list}`;
-  return { mode: "material", material, words: [], sourceLabel: `Reforço: ${theme.title}`, purpose: "reinforcement" };
+  return {
+    mode: "material",
+    material,
+    words: [],
+    sourceLabel: tc("Reforço: {title}", { title: theme.title }),
+    purpose: "reinforcement",
+  };
 }
 
 /**
@@ -59,6 +67,8 @@ export function reinforcementDraft(theme: WeakTheme, cards: StruggleCard[]): Gen
  * por tema, explica o porquê e oferece gerar cards de reforço.
  */
 export function WeakSpotsView({ onReinforce }: { onReinforce: (tabId: string, draft: GenerationDraft) => void }) {
+  const t = useT();
+  const lang = useLang();
   const { data: anki } = useAnkiStatus();
   const { client } = useAnkiClient();
   const { data: tabs = [] } = useTabs();
@@ -103,9 +113,11 @@ export function WeakSpotsView({ onReinforce }: { onReinforce: (tabId: string, dr
           <TargetIcon className="size-6" />
         </span>
         <div className="min-w-0 flex-1">
-          <h1 className="font-semibold text-2xl tracking-tight">Pontos fracos</h1>
+          <h1 className="font-semibold text-2xl tracking-tight">{t("Pontos fracos")}</h1>
           <p className="mt-1 max-w-3xl text-muted-foreground text-sm">
-            A IA olha os cards que você mais erra no Anki, descobre o que eles têm em comum e sugere como reforçar.
+            {t(
+              "A IA olha os cards que você mais erra no Anki, descobre o que eles têm em comum e sugere como reforçar.",
+            )}
           </p>
         </div>
       </header>
@@ -114,7 +126,7 @@ export function WeakSpotsView({ onReinforce }: { onReinforce: (tabId: string, dr
         <CardContent className="flex flex-wrap items-end gap-3">
           <div className="grid gap-1.5">
             <label htmlFor="weak-scope" className="font-medium text-sm">
-              Analisar
+              {t("Analisar")}
             </label>
             <select
               id="weak-scope"
@@ -122,7 +134,7 @@ export function WeakSpotsView({ onReinforce }: { onReinforce: (tabId: string, dr
               value={scope}
               onChange={(event) => setScope(event.target.value)}
             >
-              <option value="">Todos os baralhos</option>
+              <option value="">{t("Todos os baralhos")}</option>
               {roots.map((root) => (
                 <option key={root} value={root}>
                   {root}
@@ -136,13 +148,18 @@ export function WeakSpotsView({ onReinforce }: { onReinforce: (tabId: string, dr
             data-testid="analyze-weak-spots"
           >
             {analyze.isPending ? <Loader2Icon className="animate-spin" /> : result ? <RefreshCwIcon /> : <BrainIcon />}
-            {analyze.isPending ? "Analisando seus erros…" : result ? "Analisar de novo" : "Analisar meus erros"}
+            {analyze.isPending
+              ? t("Analisando seus erros…")
+              : result
+                ? t("Analisar de novo")
+                : t("Analisar meus erros")}
           </Button>
-          {!anki?.connected && <p className="text-muted-foreground text-sm">Abra o Anki para analisar.</p>}
+          {!anki?.connected && <p className="text-muted-foreground text-sm">{t("Abra o Anki para analisar.")}</p>}
           {result && !analyze.isPending && (
             <p className="ml-auto text-muted-foreground text-xs">
-              Última análise: {new Date(result.at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
-              {result.scope ? ` · ${result.scope}` : " · todos os baralhos"}
+              {t("Última análise:")}{" "}
+              {new Date(result.at).toLocaleString(lang, { dateStyle: "short", timeStyle: "short" })}
+              {result.scope ? ` · ${result.scope}` : ` · ${t("todos os baralhos")}`}
             </p>
           )}
         </CardContent>
@@ -152,7 +169,7 @@ export function WeakSpotsView({ onReinforce }: { onReinforce: (tabId: string, dr
         <Card>
           <CardContent className="flex items-center gap-3 py-8 text-sm">
             <PartyPopperIcon className="size-5 text-emerald-600" />
-            Nenhum card com muitos erros por aqui. Mandou bem!
+            {t("Nenhum card com muitos erros por aqui. Mandou bem!")}
           </CardContent>
         </Card>
       )}
@@ -189,7 +206,7 @@ export function WeakSpotsView({ onReinforce }: { onReinforce: (tabId: string, dr
                         >
                           <span className="min-w-0">{card.front}</span>
                           <Badge variant="outline" className="shrink-0">
-                            {card.lapses} {card.lapses === 1 ? "erro" : "erros"}
+                            {card.lapses === 1 ? t("1 erro") : t("{n} erros", { n: card.lapses })}
                           </Badge>
                         </li>
                       ))}
@@ -200,7 +217,10 @@ export function WeakSpotsView({ onReinforce }: { onReinforce: (tabId: string, dr
                         disabled={!target || !hasAi}
                         onClick={() => target && onReinforce(target.id, reinforcementDraft(theme, result.cards))}
                       >
-                        <SparklesIcon /> Gerar cards de reforço{target ? ` em ${target.name}` : ""}
+                        <SparklesIcon />{" "}
+                        {target
+                          ? t("Gerar cards de reforço em {tab}", { tab: target.name })
+                          : t("Gerar cards de reforço")}
                       </Button>
                       {theme.deckName && (
                         <Button
@@ -208,7 +228,7 @@ export function WeakSpotsView({ onReinforce }: { onReinforce: (tabId: string, dr
                           variant="outline"
                           onClick={() => openDeckInAnki(client, theme.deckName).catch(() => undefined)}
                         >
-                          <BookOpenIcon /> Estudar no Anki
+                          <BookOpenIcon /> {t("Estudar no Anki")}
                         </Button>
                       )}
                     </div>
@@ -221,7 +241,7 @@ export function WeakSpotsView({ onReinforce }: { onReinforce: (tabId: string, dr
           {result.analysis.words.length > 0 && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Palavras e termos que mais aparecem nos erros</CardTitle>
+                <CardTitle className="text-base">{t("Palavras e termos que mais aparecem nos erros")}</CardTitle>
               </CardHeader>
               <CardContent className="flex flex-wrap gap-1.5">
                 {result.analysis.words.map((word) => (
@@ -238,7 +258,7 @@ export function WeakSpotsView({ onReinforce }: { onReinforce: (tabId: string, dr
       {result && result.cards.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Os cards que você mais erra</CardTitle>
+            <CardTitle className="text-base">{t("Os cards que você mais erra")}</CardTitle>
           </CardHeader>
           <CardContent>
             <ol className="grid gap-1.5 text-sm">
@@ -249,8 +269,8 @@ export function WeakSpotsView({ onReinforce }: { onReinforce: (tabId: string, dr
                     <span className="block text-muted-foreground text-xs">{card.deckName}</span>
                   </span>
                   <span className="text-right text-muted-foreground text-xs tabular-nums">
-                    {card.lapses} erros
-                    <span className="block">facilidade {card.ease}%</span>
+                    {t("{n} erros", { n: card.lapses })}
+                    <span className="block">{t("facilidade {ease}%", { ease: card.ease })}</span>
                   </span>
                 </li>
               ))}

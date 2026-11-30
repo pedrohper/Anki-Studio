@@ -2,6 +2,7 @@
 
 import { CheckCircle2Icon, CheckIcon, LightbulbIcon, SparklesIcon } from "lucide-react";
 import { forwardRef, useEffect } from "react";
+import { useT } from "@/components/app/common/i18n-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -23,6 +24,7 @@ import { CostMeter, ProviderFacts } from "../llm/provider-facts";
 import { StepHeader } from "./step-header";
 
 export const StepKey = forwardRef<HTMLHeadingElement>(function StepKey(_props, ref) {
+  const t = useT();
   const settings = useSettings();
   const { data: config } = useAppConfig();
   const hasAccess = useProviderAccess();
@@ -65,8 +67,11 @@ export const StepKey = forwardRef<HTMLHeadingElement>(function StepKey(_props, r
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4 text-sm">
         <LightbulbIcon className="size-5 shrink-0 text-primary" />
         <p className="min-w-0 flex-1">
-          <span className="font-medium">Não sabe qual escolher?</span> Gere com a <b>DeepSeek</b> e revise com o{" "}
-          <b>Groq</b>: boa qualidade, revisão em segundos e {RECOMMENDED_COMBO.costPer100} a cada 100 materiais.
+          <span className="font-medium">{t("Não sabe qual escolher?")}</span> {t("Gere com a")} <b>DeepSeek</b>{" "}
+          {t("e revise com o")} <b>Groq</b>
+          {t(": boa qualidade, revisão em segundos e {cost} a cada 100 materiais.", {
+            cost: t(RECOMMENDED_COMBO.costPer100),
+          })}
         </p>
         <Button
           size="sm"
@@ -75,11 +80,11 @@ export const StepKey = forwardRef<HTMLHeadingElement>(function StepKey(_props, r
             updateSettings({ generator: RECOMMENDED_COMBO.generator, reviewer: RECOMMENDED_COMBO.reviewer })
           }
         >
-          Usar essa combinação
+          {t("Usar essa combinação")}
         </Button>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Provedor de IA">
+      <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t("Provedor de IA")}>
         {providers.map((item) => {
           const selected = item.id === generator.provider;
           const ready = hasAccess(item.id);
@@ -100,21 +105,21 @@ export const StepKey = forwardRef<HTMLHeadingElement>(function StepKey(_props, r
                 {item.name}
                 {ready && (
                   <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
-                    pronto
+                    {t("pronto")}
                   </Badge>
                 )}
               </span>
-              <span className="text-muted-foreground text-xs">{item.bestFor[0]}</span>
+              <span className="text-muted-foreground text-xs">{t(item.bestFor[0] ?? "")}</span>
               <span className="mt-1 flex items-center gap-2 text-xs">
                 <CostMeter tier={item.costTier} />
                 <span className="text-muted-foreground">
                   {item.costTier === 0
-                    ? "roda no seu PC"
-                    : `${item.costPer100}${item.costPer100.startsWith("≈") ? " / 100 materiais" : ""}`}
+                    ? t("roda no seu PC")
+                    : `${t(item.costPer100)}${item.costPer100.startsWith("≈") ? ` / ${t("100 materiais")}` : ""}`}
                 </span>
                 {item.freeTier && item.costTier > 0 && (
                   <Badge variant="outline" className="h-4 px-1.5 text-[10px]">
-                    tem grátis
+                    {t("tem grátis")}
                   </Badge>
                 )}
               </span>
@@ -135,8 +140,8 @@ export const StepKey = forwardRef<HTMLHeadingElement>(function StepKey(_props, r
             <CheckCircle2Icon className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <span>
               {provider.keyless
-                ? "Não precisa de chave: o app usa o Ollama deste computador."
-                : "Este servidor já tem uma chave configurada (uso local). Nada a fazer aqui."}
+                ? t("Não precisa de chave: o app usa o Ollama deste computador.")
+                : t("Este servidor já tem uma chave configurada (uso local). Nada a fazer aqui.")}
             </span>
           </p>
         ) : (
@@ -152,10 +157,11 @@ export const StepKey = forwardRef<HTMLHeadingElement>(function StepKey(_props, r
             onCheckedChange={(checked) => updateSettings({ reviewer: checked ? suggestedReviewer : null })}
           />
           <span className="grid gap-0.5">
-            <span className="font-medium">Revisar os cards com um segundo modelo</span>
+            <span className="font-medium">{t("Revisar os cards com um segundo modelo")}</span>
             <span className="text-muted-foreground text-sm">
-              Um modelo gera, outro confere: aponta erros e perguntas confusas e sugere a correção. Você decide o que
-              aplicar.
+              {t(
+                "Um modelo gera, outro confere: aponta erros e perguntas confusas e sugere a correção. Você decide o que aplicar.",
+              )}
             </span>
           </span>
         </Label>
@@ -164,7 +170,7 @@ export const StepKey = forwardRef<HTMLHeadingElement>(function StepKey(_props, r
             <ModelPicker
               value={settings.reviewer}
               onChange={(reviewer) => updateSettings({ reviewer })}
-              label="Revisa com"
+              label={t("Revisa com")}
             />
           </div>
         )}

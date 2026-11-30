@@ -12,7 +12,7 @@ import {
   UploadIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { useT } from "@/components/app/common/i18n-provider";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,6 +20,7 @@ import { useReviewDrafts } from "@/hooks/use-review-drafts";
 import { useEffectiveModels, useHasAiAccess, useSaveTab, useTabs } from "@/hooks/use-studio";
 import { tabFromExport } from "@/lib/client/backup";
 import { updateSettings, useIsClient, useSettings } from "@/lib/client/settings";
+import { toast } from "@/lib/client/toast";
 import { PROVIDERS } from "@/lib/llm/providers";
 import type { Tab } from "@/lib/schemas/tab";
 import { SITE_LINKS } from "@/lib/site";
@@ -55,6 +56,7 @@ function readActiveTab(): string | null {
 }
 
 export function Studio() {
+  const t = useT();
   const { data: tabs, isPending, isError: tabsFailed, refetch: refetchTabs } = useTabs();
   const saveTab = useSaveTab();
   const drafts = useReviewDrafts();
@@ -139,10 +141,10 @@ export function Studio() {
           <Logo />
           <div className="ml-auto flex items-center gap-1">
             <AnkiStatus onOpenHelp={() => setAnkiHelpOpen(true)} />
-            <Button variant="ghost" size="icon" aria-label="Histórico" onClick={() => setHistoryOpen(true)}>
+            <Button variant="ghost" size="icon" aria-label={t("Histórico")} onClick={() => setHistoryOpen(true)}>
               <HistoryIcon />
             </Button>
-            <Button variant="ghost" size="icon" aria-label="Configurações" onClick={() => setSettingsOpen(true)}>
+            <Button variant="ghost" size="icon" aria-label={t("Configurações")} onClick={() => setSettingsOpen(true)}>
               <SettingsIcon />
             </Button>
             <ThemeToggle />
@@ -151,12 +153,12 @@ export function Studio() {
       </header>
 
       <div className="mx-auto grid w-full max-w-7xl flex-1 gap-6 px-4 py-6 md:grid-cols-[15rem_1fr]">
-        <nav aria-label="Abas de estudo" className="min-w-0 md:sticky md:top-20 md:self-start">
+        <nav aria-label={t("Abas de estudo")} className="min-w-0 md:sticky md:top-20 md:self-start">
           <ul className="mb-1 flex gap-1 overflow-x-auto md:mb-4 md:flex-col md:overflow-visible">
             {[
-              { id: HOME, label: "Início", icon: HomeIcon },
-              { id: WEAK, label: "Pontos fracos", icon: TargetIcon },
-              { id: ACHIEVEMENTS, label: "Conquistas", icon: TrophyIcon },
+              { id: HOME, label: t("Início"), icon: HomeIcon },
+              { id: WEAK, label: t("Pontos fracos"), icon: TargetIcon },
+              { id: ACHIEVEMENTS, label: t("Conquistas"), icon: TrophyIcon },
             ].map((item) => (
               <li key={item.id} className="shrink-0">
                 <button
@@ -176,7 +178,7 @@ export function Studio() {
             ))}
           </ul>
           <div className="mb-2 hidden items-center justify-between px-2 md:flex">
-            <span className="font-medium text-muted-foreground text-xs uppercase tracking-wide">Suas abas</span>
+            <span className="font-medium text-muted-foreground text-xs uppercase tracking-wide">{t("Suas abas")}</span>
           </div>
           <ul className="flex gap-1 overflow-x-auto pb-2 md:flex-col md:overflow-visible md:pb-0">
             {isPending && (
@@ -200,7 +202,10 @@ export function Studio() {
                   <span aria-hidden>{tab.emoji}</span>
                   <span className="truncate">{tab.name}</span>
                   {drafts.hasTabActivity(tab.id) && (
-                    <span className="ml-auto size-1.5 shrink-0 rounded-full bg-primary" title="Revisão em andamento" />
+                    <span
+                      className="ml-auto size-1.5 shrink-0 rounded-full bg-primary"
+                      title={t("Revisão em andamento")}
+                    />
                   )}
                 </button>
               </li>
@@ -211,7 +216,7 @@ export function Studio() {
                 className="w-full justify-start text-muted-foreground"
                 onClick={() => setCreating(true)}
               >
-                <PlusIcon /> Nova aba
+                <PlusIcon /> {t("Nova aba")}
               </Button>
             </li>
             <li className="shrink-0">
@@ -220,7 +225,7 @@ export function Studio() {
                 className="w-full justify-start text-muted-foreground"
                 onClick={() => importInput.current?.click()}
               >
-                <UploadIcon /> Importar aba
+                <UploadIcon /> {t("Importar aba")}
               </Button>
             </li>
             <li className="shrink-0">
@@ -229,7 +234,7 @@ export function Studio() {
                 className="w-full justify-start text-muted-foreground"
                 onClick={() => setImportingDecks(true)}
               >
-                <LayersIcon /> Baralhos do Anki
+                <LayersIcon /> {t("Baralhos do Anki")}
               </Button>
             </li>
           </ul>
@@ -250,14 +255,17 @@ export function Studio() {
           {!hasAi && (
             <Alert>
               <KeyRoundIcon />
-              <AlertTitle>Configure a sua IA ({PROVIDERS[generator.provider].name})</AlertTitle>
+              <AlertTitle>
+                {t("Configure a sua IA ({provider})", { provider: PROVIDERS[generator.provider].name })}
+              </AlertTitle>
               <AlertDescription>
-                A geração de cards usa a sua própria chave, que fica só no seu navegador. Dá para escolher entre
-                DeepSeek, OpenAI, Gemini, OpenRouter, Groq e Mistral.
+                {t(
+                  "A geração de cards usa a sua própria chave, que fica só no seu navegador. Dá para escolher entre DeepSeek, OpenAI, Gemini, OpenRouter, Groq e Mistral.",
+                )}
               </AlertDescription>
               <AlertAction>
                 <Button size="sm" onClick={() => setSettingsOpen(true)}>
-                  Configurar
+                  {t("Configurar")}
                 </Button>
               </AlertAction>
             </Alert>
@@ -265,11 +273,11 @@ export function Studio() {
 
           {tabsFailed && !tabs ? (
             <Alert variant="destructive">
-              <AlertTitle>Não consegui carregar suas abas</AlertTitle>
-              <AlertDescription>Tente acessar o armazenamento novamente.</AlertDescription>
+              <AlertTitle>{t("Não consegui carregar suas abas")}</AlertTitle>
+              <AlertDescription>{t("Tente acessar o armazenamento novamente.")}</AlertDescription>
               <AlertAction>
                 <Button variant="outline" size="sm" onClick={() => void refetchTabs()}>
-                  Tentar novamente
+                  {t("Tentar novamente")}
                 </Button>
               </AlertAction>
             </Alert>
@@ -326,9 +334,9 @@ export function Studio() {
           ) : (
             !isPending && (
               <div className="grid place-items-center gap-3 rounded-xl border border-dashed p-12 text-center">
-                <p className="font-medium">Nenhuma aba ainda</p>
+                <p className="font-medium">{t("Nenhuma aba ainda")}</p>
                 <Button onClick={() => setCreating(true)}>
-                  <PlusIcon /> Criar a primeira aba
+                  <PlusIcon /> {t("Criar a primeira aba")}
                 </Button>
               </div>
             )
@@ -339,9 +347,10 @@ export function Studio() {
       <footer className="border-t py-5 text-muted-foreground text-xs">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4">
           <span>
-            Anki Studio · feito por <span className="text-foreground">{SITE_LINKS.author}</span> · código aberto (MIT)
+            Anki Studio · {t("feito por")} <span className="text-foreground">{SITE_LINKS.author}</span> ·{" "}
+            {t("código aberto (MIT)")}
           </span>
-          <nav aria-label="Links do autor" className="flex items-center gap-4">
+          <nav aria-label={t("Links do autor")} className="flex items-center gap-4">
             <a
               className="hover:text-foreground hover:underline"
               href={SITE_LINKS.github}
@@ -364,7 +373,7 @@ export function Studio() {
               target="_blank"
               rel="noreferrer"
             >
-              Código-fonte
+              {t("Código-fonte")}
             </a>
           </nav>
         </div>

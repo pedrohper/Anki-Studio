@@ -1,10 +1,11 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { wordsFromDeck } from "@/lib/client/anki-connect";
 import { importBackup } from "@/lib/client/backup";
 import * as db from "@/lib/client/db";
+import { toast } from "@/lib/client/toast";
+import { uiLang } from "@/lib/i18n/client";
 import { extractEnglishWords } from "@/lib/shared/text";
 import { useAnkiClient } from "./use-studio";
 
@@ -38,7 +39,7 @@ export function useImportWords() {
       return db.addKnownWords(words);
     },
     onSuccess: async (added) => {
-      toast.success(`${added.toLocaleString("pt-BR")} palavras novas no vocabulário.`);
+      toast.success(`${added.toLocaleString(uiLang())} palavras novas no vocabulário.`);
       await queryClient.invalidateQueries();
     },
     onError: (error) => toast.error(error.message),

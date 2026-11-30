@@ -3,7 +3,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { CopyIcon, FileDownIcon, MoreHorizontalIcon, PencilIcon, ScrollTextIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { useT } from "@/components/app/common/i18n-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,6 +29,7 @@ import { exportTab } from "@/lib/client/backup";
 import * as db from "@/lib/client/db";
 import { downloadJson, slugify } from "@/lib/client/files";
 import { getSettings } from "@/lib/client/settings";
+import { toast } from "@/lib/client/toast";
 import { describeModel, PROVIDERS } from "@/lib/llm/providers";
 import { applyReviewResponse, createReview, type ReviewState } from "@/lib/review";
 import { CARD_TYPE_LABELS, FEATURE_LABELS, type Tab, type TabFeatures } from "@/lib/schemas/tab";
@@ -88,6 +89,7 @@ export function TabWorkspace({
   autoDraft?: AutoDraft;
   onAutoDraftStatus: (draft: GenerationDraft, status: AutoDraft["status"] | "done") => void;
 }) {
+  const t = useT();
   const { review, recoverableDraft, loadState, syncStatus, hasPendingHistory, generationBlocked } = draftSnapshot;
   const [editing, setEditing] = useState(false);
   const [promptOpen, setPromptOpen] = useState(false);
@@ -103,9 +105,11 @@ export function TabWorkspace({
   /** Segundo modelo confere os cards ainda não enviados e sugere correções. */
   const runReview = useMutation({
     mutationFn: async (current: ReviewState) => {
-      if (!reviewer) throw new Error("Nenhum revisor configurado.");
+      if (!reviewer) throw new Error(t("Nenhum revisor configurado."));
       if (!hasAccess(reviewer.provider)) {
-        throw new Error(`Configure a chave de ${PROVIDERS[reviewer.provider].name} para o revisor funcionar.`);
+        throw new Error(
+          t("Configure a chave de {name} para o revisor funcionar.", { name: PROVIDERS[reviewer.provider].name }),
+        );
       }
       const cards = current.items
         .filter((item) => item.status === "pending")
@@ -181,7 +185,7 @@ export function TabWorkspace({
       onReviewChange((previous) => ({ ...created, pendingDeliveries: previous?.pendingDeliveries ?? [] }));
       if (automatic) onAutoDraftStatus(draft, "done");
       if (reviewer && created.items.length > 0) runReview.mutate(created);
-      toast.success(`${plan.cards.length} cards prontos para revisar.`);
+      toast.success(t("{n} cards prontos para revisar.", { n: plan.cards.length }));
       if (draft.mode === "material" && getSettings().saveContext && draft.material.length >= 80) {
         void db
           .addContext({
@@ -237,35 +241,38 @@ export function TabWorkspace({
           <div className="mt-3 flex flex-wrap gap-1.5">
             <Badge variant="outline" title={subdecks.join("\n") || undefined}>
               📦 {tab.deckName}
-              {subdecks.length > 0 && ` + ${subdecks.length} sub-baralho${subdecks.length > 1 ? "s" : ""}`}
+              {subdecks.length > 0 &&
+                ` + ${subdecks.length > 1 ? t("{n} sub-baralhos", { n: subdecks.length }) : t("1 sub-baralho")}`}
             </Badge>
             {tab.cardTypes.map((type) => (
               <Badge key={type} variant="secondary">
-                {CARD_TYPE_LABELS[type]}
+                {t(CARD_TYPE_LABELS[type])}
               </Badge>
             ))}
             {activeFeatures.map((key) => (
               <Badge key={key} variant="secondary">
-                {FEATURE_LABELS[key].label}
+                {t(FEATURE_LABELS[key].label)}
               </Badge>
             ))}
-            <Badge variant="outline">🗂️ {contexts.length} na biblioteca</Badge>
+            <Badge variant="outline">🗂️ {t("{n} na biblioteca", { n: contexts.length })}</Badge>
           </div>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setPromptOpen(true)}>
-            <ScrollTextIcon /> Prompt da aba
+            <ScrollTextIcon /> {t("Prompt da aba")}
           </Button>
           <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Mais opções da aba" />}>
+            <DropdownMenuTrigger
+              render={<Button variant="ghost" size="icon-sm" aria-label={t("Mais opções da aba")} />}
+            >
               <MoreHorizontalIcon />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={() => setEditing(true)}>
-                <PencilIcon /> Editar configurações
+                <PencilIcon /> {t("Editar configurações")}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => downloadJson(exportTab(tab), `aba-${slugify(tab.name)}.json`)}>
-                <FileDownIcon /> Exportar aba
+                <FileDownIcon /> {t("Exportar aba")}
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={async () => {
@@ -274,29 +281,33 @@ export function TabWorkspace({
                   onTabCreated(copy);
                 }}
               >
-                <CopyIcon /> Duplicar
+                <CopyIcon /> {t("Duplicar")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"
                 onClick={async () => {
                   if (hasPendingHistory) {
-                    toast.warning("Salve o histórico pendente desta aba antes de excluí-la.");
+                    toast.warning(t("Salve o histórico pendente desta aba antes de excluí-la."));
                     return;
                   }
-                  if (!window.confirm(`Excluir a aba "${tab.name}"? Os cards já enviados ao Anki continuam lá.`))
+                  if (
+                    !window.confirm(
+                      t('Excluir a aba "{name}"? Os cards já enviados ao Anki continuam lá.', { name: tab.name }),
+                    )
+                  )
                     return;
                   try {
                     await onPrepareTabRemoval();
                     await deleteTab.mutateAsync(tab.id);
                     onFinalizeTabRemoval();
-                    toast.success("Aba excluída.");
+                    toast.success(t("Aba excluída."));
                   } catch (error) {
-                    toast.error(error instanceof Error ? error.message : "Não consegui excluir a aba.");
+                    toast.error(error instanceof Error ? error.message : t("Não consegui excluir a aba."));
                   }
                 }}
               >
-                <Trash2Icon /> Excluir aba
+                <Trash2Icon /> {t("Excluir aba")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -325,15 +336,16 @@ export function TabWorkspace({
           className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm"
         >
           <p className="flex-1">
-            O material de “{autoDraft.draft.sourceLabel || "captura rápida"}” ficou aguardando para não substituir a
-            revisão retomada.
+            {t("O material de “{source}” ficou aguardando para não substituir a revisão retomada.", {
+              source: autoDraft.draft.sourceLabel || t("captura rápida"),
+            })}
           </p>
           <Button
             variant="outline"
             disabled={isGenerating || generationBlocked}
             onClick={() => startGeneration({ draft: autoDraft.draft, automatic: true })}
           >
-            Gerar cards deste material
+            {t("Gerar cards deste material")}
           </Button>
         </div>
       )}
@@ -341,14 +353,16 @@ export function TabWorkspace({
       {autoDraft?.status === "failed" && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
           <p className="flex-1">
-            Não consegui gerar os cards de “{autoDraft.draft.sourceLabel || "material enviado"}”.
+            {t("Não consegui gerar os cards de “{source}”.", {
+              source: autoDraft.draft.sourceLabel || t("material enviado"),
+            })}
           </p>
           <Button
             variant="outline"
             disabled={isGenerating || generationBlocked}
             onClick={() => startGeneration({ draft: autoDraft.draft, automatic: true })}
           >
-            Tentar gerar novamente
+            {t("Tentar gerar novamente")}
           </Button>
         </div>
       )}

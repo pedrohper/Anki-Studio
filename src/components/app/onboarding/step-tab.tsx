@@ -2,6 +2,7 @@
 
 import { CheckIcon, LayersIcon, LayoutGridIcon, PlusIcon } from "lucide-react";
 import { forwardRef } from "react";
+import { useT } from "@/components/app/common/i18n-provider";
 import { useAnkiStatus, useTabs } from "@/hooks/use-studio";
 import { groupDecks } from "@/lib/shared/decks";
 import { cn } from "@/lib/utils";
@@ -12,6 +13,7 @@ export type TabChoice = string | "new" | "import" | null;
 
 export const StepTab = forwardRef<HTMLHeadingElement, { value: TabChoice; onChange: (value: TabChoice) => void }>(
   function StepTab({ value, onChange }, ref) {
+    const t = useT();
     const { data: tabs = [] } = useTabs();
     const { data: anki } = useAnkiStatus();
     const deckGroups = groupDecks(anki?.decks ?? []);
@@ -32,7 +34,7 @@ export const StepTab = forwardRef<HTMLHeadingElement, { value: TabChoice; onChan
           description="Cada aba é um estúdio com objetivo e instruções próprias. Comece por uma pronta ou crie a sua agora: você descreve o objetivo e a IA escreve o prompt."
         />
 
-        <div className="grid gap-3" role="radiogroup" aria-label="Primeira aba">
+        <div className="grid gap-3" role="radiogroup" aria-label={t("Primeira aba")}>
           {deckGroups.length > 0 && (
             // biome-ignore lint/a11y/useSemanticElements: cartão clicável com conteúdo rico, papel de rádio explícito
             <button
@@ -46,15 +48,16 @@ export const StepTab = forwardRef<HTMLHeadingElement, { value: TabChoice; onChan
                 <LayersIcon className="size-5" />
               </span>
               <span className="grid gap-0.5 pr-6">
-                <span className="font-medium">Transformar meus baralhos do Anki em abas</span>
+                <span className="font-medium">{t("Transformar meus baralhos do Anki em abas")}</span>
                 <span className="text-muted-foreground text-sm">
-                  Encontrei {deckGroups.length} {deckGroups.length === 1 ? "baralho" : "baralhos"} (
-                  {deckGroups
-                    .slice(0, 3)
-                    .map((group) => group.root)
-                    .join(", ")}
-                  {deckGroups.length > 3 ? "…" : ""}). A IA lê cada um e cria a aba; os sub-baralhos viram destinos
-                  dentro dela.
+                  {t("Encontrei {n} baralho(s) ({names}).", {
+                    n: deckGroups.length,
+                    names: `${deckGroups
+                      .slice(0, 3)
+                      .map((group) => group.root)
+                      .join(", ")}${deckGroups.length > 3 ? "…" : ""}`,
+                  })}{" "}
+                  {t("A IA lê cada um e cria a aba; os sub-baralhos viram destinos dentro dela.")}
                 </span>
               </span>
               {value === "import" && <CheckIcon className="absolute top-4 right-4 size-4 text-primary" />}
@@ -95,9 +98,9 @@ export const StepTab = forwardRef<HTMLHeadingElement, { value: TabChoice; onChan
               <PlusIcon className="size-5" />
             </span>
             <span className="grid gap-0.5 pr-6">
-              <span className="font-medium">Criar a minha própria aba</span>
+              <span className="font-medium">{t("Criar a minha própria aba")}</span>
               <span className="text-muted-foreground text-sm">
-                Ex.: “Cálculo II, com foco em interpretar as fórmulas” ou “Espanhol para viagem”.
+                {t("Ex.: “Cálculo II, com foco em interpretar as fórmulas” ou “Espanhol para viagem”.")}
               </span>
             </span>
             {value === "new" && <CheckIcon className="absolute top-4 right-4 size-4 text-primary" />}

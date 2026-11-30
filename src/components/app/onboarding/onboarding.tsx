@@ -12,6 +12,7 @@ import {
   SparklesIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useT } from "@/components/app/common/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { useAnkiStatus, useHasAiAccess } from "@/hooks/use-studio";
@@ -43,6 +44,7 @@ export interface OnboardingResult {
  * aparece marcado como pronto.
  */
 export function Onboarding({ onFinish }: { onFinish: (result: OnboardingResult) => void }) {
+  const t = useT();
   const [index, setIndex] = useState(0);
   const [visited, setVisited] = useState<Set<StepId>>(() => new Set(["welcome"]));
   const [tabChoice, setTabChoice] = useState<TabChoice>(null);
@@ -83,22 +85,22 @@ export function Onboarding({ onFinish }: { onFinish: (result: OnboardingResult) 
   const finish = () => onFinish({ tab: tabChoice });
 
   const primaryLabel = (() => {
-    if (step?.id === "welcome") return "Começar";
+    if (step?.id === "welcome") return t("Começar");
     if (isLast)
       return tabChoice === "new"
-        ? "Criar minha aba"
+        ? t("Criar minha aba")
         : tabChoice === "import"
-          ? "Criar abas dos baralhos"
-          : "Ir para o estúdio";
-    if (step && !ready[step.id] && (step.id === "key" || step.id === "anki")) return "Pular por enquanto";
-    return "Continuar";
+          ? t("Criar abas dos baralhos")
+          : t("Ir para o estúdio");
+    if (step && !ready[step.id] && (step.id === "key" || step.id === "anki")) return t("Pular por enquanto");
+    return t("Continuar");
   })();
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Configuração inicial do Anki Studio"
+      aria-label={t("Configuração inicial do Anki Studio")}
       className="fixed inset-0 z-50 flex bg-background"
       data-testid="onboarding"
     >
@@ -109,7 +111,7 @@ export function Onboarding({ onFinish }: { onFinish: (result: OnboardingResult) 
         />
         <div className="relative grid gap-10">
           <Logo variant="onDark" className="text-lg" />
-          <nav aria-label="Etapas da configuração">
+          <nav aria-label={t("Etapas da configuração")}>
             <ol className="grid gap-1">
               {STEPS.map((item, position) => {
                 const Icon = item.icon;
@@ -136,8 +138,8 @@ export function Onboarding({ onFinish }: { onFinish: (result: OnboardingResult) 
                         {done ? <CheckIcon className="size-4" /> : <Icon className="size-4" />}
                       </span>
                       <span className="grid">
-                        <span className={cn("font-medium text-sm", !current && "text-white/85")}>{item.title}</span>
-                        <span className="text-white/60 text-xs">{item.hint}</span>
+                        <span className={cn("font-medium text-sm", !current && "text-white/85")}>{t(item.title)}</span>
+                        <span className="text-white/60 text-xs">{t(item.hint)}</span>
                       </span>
                     </button>
                   </li>
@@ -147,7 +149,7 @@ export function Onboarding({ onFinish }: { onFinish: (result: OnboardingResult) 
           </nav>
         </div>
         <p className="relative text-sm text-white/70">
-          Seus dados ficam só neste navegador. Não existe conta nem banco de dados no servidor.
+          {t("Seus dados ficam só neste navegador. Não existe conta nem banco de dados no servidor.")}
         </p>
       </aside>
 
@@ -156,12 +158,12 @@ export function Onboarding({ onFinish }: { onFinish: (result: OnboardingResult) 
           <LogoMark className="size-7 lg:hidden" />
           <div className="grid flex-1 gap-1.5">
             <span className="text-muted-foreground text-xs">
-              Passo {index + 1} de {STEPS.length} · {step?.title}
+              {t("Passo {n} de {total}", { n: index + 1, total: STEPS.length })} · {t(step?.title ?? "")}
             </span>
-            <Progress value={((index + 1) / STEPS.length) * 100} aria-label="Progresso da configuração" />
+            <Progress value={((index + 1) / STEPS.length) * 100} aria-label={t("Progresso da configuração")} />
           </div>
           <Button variant="ghost" size="sm" onClick={finish}>
-            Pular configuração
+            {t("Pular configuração")}
           </Button>
         </header>
 
@@ -180,7 +182,7 @@ export function Onboarding({ onFinish }: { onFinish: (result: OnboardingResult) 
 
         <footer className="flex items-center justify-between gap-3 border-t px-5 py-4 sm:px-8">
           <Button variant="ghost" onClick={() => goTo(index - 1)} disabled={index === 0}>
-            <ArrowLeftIcon /> Voltar
+            <ArrowLeftIcon /> {t("Voltar")}
           </Button>
           <Button
             size="lg"

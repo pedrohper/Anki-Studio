@@ -10,7 +10,7 @@ export const TAB_PROMPT_WRITER_SYSTEM = `Você é especialista em ciência da ap
 Sua tarefa: escrever o system prompt de uma "aba" do Anki Studio. Cada aba é um estúdio de estudo com um objetivo próprio. O prompt que você escrever vai orientar outro modelo que transforma materiais em flashcards do Anki para essa aba.
 
 Como escrever o prompt da aba
-- Escreva em português do Brasil, em segunda pessoa, falando com o gerador de cards ("Você cria cards para...").
+- Escreva em (português do Brasil, a menos que a instrução LANGUAGE no fim diga outro idioma), em segunda pessoa, falando com o gerador de cards ("Você cria cards para...").
 - Organize em seções curtas com títulos: Papel, Quem estuda e para quê, O que priorizar, Como escrever os cards, O que evitar, Exemplos.
 - Seja específico ao assunto: diga quais tipos de conceito importam, quais erros comuns vale antecipar, que nível de profundidade usar.
 - Em Exemplos, dê 1 ou 2 cards curtos ilustrando o estilo desejado, marcados como ilustrativos.

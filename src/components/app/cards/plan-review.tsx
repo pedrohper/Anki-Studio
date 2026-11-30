@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { DownloadIcon, InfoIcon, Loader2Icon, SendIcon } from "lucide-react";
 import { useRef, useState } from "react";
-import { toast } from "sonner";
+import { useT } from "@/components/app/common/i18n-provider";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { api } from "@/lib/client/api";
 import * as db from "@/lib/client/db";
 import { downloadBlob, slugify } from "@/lib/client/files";
 import { getSettings } from "@/lib/client/settings";
+import { toast } from "@/lib/client/toast";
 import { buildFeedbackEvents, type DeliveryRecord, type ReviewItem, type ReviewState } from "@/lib/review";
 import { cardEditError, withCardSource } from "@/lib/schemas/card";
 import type { HistoryEntry } from "@/lib/schemas/storage";
@@ -50,6 +51,7 @@ export function PlanReview({
   onRunReview?: () => void;
   reviewerLabel?: string;
 }) {
+  const t = useT();
   const { plan, items } = review;
   const queryClient = useQueryClient();
   const { data: anki } = useAnkiStatus();
@@ -111,14 +113,17 @@ export function PlanReview({
         }
       }),
     );
-    if (failures) toast.warning(`${failures} áudio(s) não puderam ser gerados; esses cards vão sem som.`);
+    if (failures) toast.warning(t("{n} áudio(s) não puderam ser gerados; esses cards vão sem som.", { n: failures }));
     return result;
   }
 
   const tags = () =>
-    ["anki-studio", toAnkiTag(tab.name), `fonte::${toAnkiTag(review.sourceLabel)}`, ...plan.tags.map(toAnkiTag)].filter(
-      (tag, index, all) => tag && all.indexOf(tag) === index,
-    );
+    [
+      "anki-studio",
+      toAnkiTag(tab.name),
+      `${t("fonte")}::${toAnkiTag(review.sourceLabel)}`,
+      ...plan.tags.map(toAnkiTag),
+    ].filter((tag, index, all) => tag && all.indexOf(tag) === index);
 
   const saveDelivery = useMutation({
     mutationFn: async ({ record }: { record: DeliveryRecord; retry?: boolean }) => {
@@ -174,7 +179,7 @@ export function PlanReview({
         id: item.card.id,
         type: item.card.type,
         front: item.card.front,
-        back: withCardSource(item.card.back, submitted.sourceLabel),
+        back: withCardSource(item.card.back, submitted.sourceLabel, t("Fonte")),
         audio: audio.get(item.card.id),
       }));
       return sendCards(client, { deckName: submitted.deckName.trim(), cards, tags: tags() });
@@ -194,16 +199,16 @@ export function PlanReview({
       }));
       void queryClient.invalidateQueries({ queryKey: ["anki"] });
 
-      const parts = [`${result.added.length} enviados para ${submitted.deckName.trim()}`];
-      if (result.duplicates.length) parts.push(`${result.duplicates.length} já existiam no baralho`);
-      if (result.failed.length) parts.push(`${result.failed.length} falharam`);
+      const parts = [t("{n} enviados para {deck}", { n: result.added.length, deck: submitted.deckName.trim() })];
+      if (result.duplicates.length) parts.push(t("{n} já existiam no baralho", { n: result.duplicates.length }));
+      if (result.failed.length) parts.push(t("{n} falharam", { n: result.failed.length }));
       (result.failed.length ? toast.warning : toast.success)(parts.join(" · "));
       if (result.added.length > 0 && getSettings().autoSyncAnkiWeb) {
         // Sem esperar: a sincronização pode levar alguns segundos e não deve travar a tela.
         toast.promise(syncAnkiWeb(client), {
-          loading: "Sincronizando com o AnkiWeb…",
-          success: "Sincronizado: os cards já aparecem no celular.",
-          error: "Não deu para sincronizar com o AnkiWeb (entre na sua conta no Anki). Os cards estão no PC.",
+          loading: t("Sincronizando com o AnkiWeb…"),
+          success: t("Sincronizado: os cards já aparecem no celular."),
+          error: t("Não deu para sincronizar com o AnkiWeb (entre na sua conta no Anki). Os cards estão no PC."),
         });
       }
       recordDelivery(
@@ -241,7 +246,7 @@ export function PlanReview({
       downloadBlob(blob, `${slugify(destination)}.apkg`);
     },
     onSuccess: (_, { selected, submitted }) => {
-      toast.success(`${selected.length} cards exportados. Abra o arquivo para importar no Anki.`);
+      toast.success(t("{n} cards exportados. Abra o arquivo para importar no Anki.", { n: selected.length }));
       recordDelivery(selected, "apkg", submitted);
     },
     onError: (error) => toast.error(error.message),
@@ -258,16 +263,18 @@ export function PlanReview({
         <CardTitle className="flex flex-wrap items-center gap-2">
           {plan.subject}
           <Badge variant="secondary">{plan.level}</Badge>
-          <Badge variant="outline">roteamento {Math.round(plan.confidence * 100)}%</Badge>
+          <Badge variant="outline">{t("roteamento {pct}%", { pct: Math.round(plan.confidence * 100) })}</Badge>
         </CardTitle>
         {plan.studyNote && <CardDescription className="text-sm">{plan.studyNote}</CardDescription>}
-        {plan.generator && <p className="text-muted-foreground text-xs">Gerado por {plan.generator}</p>}
+        {plan.generator && (
+          <p className="text-muted-foreground text-xs">{t("Gerado por {model}", { model: plan.generator })}</p>
+        )}
       </CardHeader>
       <CardContent className="grid gap-5">
         <ReviewerPanel review={review} onChange={onChange} onRunReview={onRunReview} />
         {!review.reviewer && onRunReview && reviewerLabel && items.length > 0 && (
           <Button variant="outline" size="sm" className="justify-self-start" onClick={onRunReview}>
-            Revisar com {reviewerLabel}
+            {t("Revisar com {model}", { model: reviewerLabel })}
           </Button>
         )}
         {(plan.warnings.length > 0 || plan.coverageSummary) && (
@@ -275,9 +282,13 @@ export function PlanReview({
             <InfoIcon />
             <AlertDescription className="grid gap-1">
               {plan.warnings.map((warning) => (
-                <span key={warning}>{warning}</span>
+                <span key={warning}>{t(warning)}</span>
               ))}
-              {plan.coverageSummary && <span>Cobertura: {plan.coverageSummary}</span>}
+              {plan.coverageSummary && (
+                <span>
+                  {t("Cobertura:")} {plan.coverageSummary}
+                </span>
+              )}
             </AlertDescription>
           </Alert>
         )}
@@ -285,8 +296,8 @@ export function PlanReview({
           <Alert>
             <AlertDescription>
               {saveDelivery.isPending
-                ? "Salvando histórico…"
-                : "Entrega concluída. O registro no histórico está pendente."}
+                ? t("Salvando histórico…")
+                : t("Entrega concluída. O registro no histórico está pendente.")}
             </AlertDescription>
             <AlertAction>
               <Button
@@ -295,14 +306,14 @@ export function PlanReview({
                 disabled={saveDelivery.isPending}
                 onClick={() => saveDelivery.mutate({ record: pendingRecord, retry: true })}
               >
-                Tentar salvar histórico
+                {t("Tentar salvar histórico")}
               </Button>
             </AlertAction>
           </Alert>
         )}
 
         <div className="grid gap-1.5">
-          <Label htmlFor="deck-destination">Baralho de destino</Label>
+          <Label htmlFor="deck-destination">{t("Baralho de destino")}</Label>
           <Input
             id="deck-destination"
             list="deck-destination-options"
@@ -316,23 +327,24 @@ export function PlanReview({
             ))}
           </datalist>
           <p className="text-muted-foreground text-xs">
-            {plan.routingReason || "Escolha o baralho."}
+            {plan.routingReason || t("Escolha o baralho.")}
             {!plan.deckName &&
               plan.suggestedDeckName &&
-              ` Sugestão da IA: “${plan.suggestedDeckName}” (será criado no Anki).`}
+              ` ${t("Sugestão da IA: “{deck}” (será criado no Anki).", { deck: plan.suggestedDeckName })}`}
           </p>
         </div>
 
         {items.length === 0 ? (
           <p className="rounded-lg bg-muted p-4 text-muted-foreground text-sm">
-            A IA preferiu não inventar: o material não trouxe conteúdo suficiente para cards confiáveis. Acrescente mais
-            contexto e tente de novo.
+            {t(
+              "A IA preferiu não inventar: o material não trouxe conteúdo suficiente para cards confiáveis. Acrescente mais contexto e tente de novo.",
+            )}
           </p>
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span className="text-muted-foreground">
-                {included.length} de {items.length} cards selecionados
+                {t("{n} de {total} cards selecionados", { n: included.length, total: items.length })}
               </span>
               <Button
                 variant="ghost"
@@ -348,7 +360,7 @@ export function PlanReview({
                   }))
                 }
               >
-                {allIncluded ? "Desmarcar todos" : "Selecionar todos"}
+                {allIncluded ? t("Desmarcar todos") : t("Selecionar todos")}
               </Button>
             </div>
             <ol className="grid gap-3">
@@ -376,7 +388,7 @@ export function PlanReview({
               }
               onClick={() => exportApkg.mutate({ selected: included, submitted: review })}
             >
-              {exportApkg.isPending ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />} Baixar .apkg
+              {exportApkg.isPending ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />} {t("Baixar .apkg")}
             </Button>
             <Button
               disabled={
@@ -386,18 +398,20 @@ export function PlanReview({
                 pending.some(({ card }) => invalidCards.get(card.id)) ||
                 !anki?.connected
               }
-              title={anki?.connected ? undefined : "Conecte o Anki para enviar direto"}
+              title={anki?.connected ? undefined : t("Conecte o Anki para enviar direto")}
               onClick={() => send.mutate({ selected: pending, submitted: review })}
               data-testid="send-to-anki"
             >
               {send.isPending ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
-              {send.isPending ? "Enviando…" : `Enviar ${pending.length} ao Anki`}
+              {send.isPending ? t("Enviando…") : t("Enviar {n} ao Anki", { n: pending.length })}
             </Button>
           </div>
         )}
         {items.length > 0 && tab.features.audio && (
           <p className="text-right text-muted-foreground text-xs">
-            O áudio de {items.filter((item) => item.card.audioText).length} cards é gerado na hora do envio.
+            {t("O áudio de {n} cards é gerado na hora do envio.", {
+              n: items.filter((item) => item.card.audioText).length,
+            })}
           </p>
         )}
       </CardContent>

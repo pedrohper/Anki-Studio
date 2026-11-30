@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckIcon, FlameIcon, TrophyIcon } from "lucide-react";
+import { useLang, useT } from "@/components/app/common/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useGame } from "@/hooks/use-game";
@@ -12,6 +13,8 @@ import { AchievementBadge } from "./achievement-badge";
  * com os dias revisados, a sequência e as próximas conquistas.
  */
 export function LevelCard({ onOpenAchievements }: { onOpenAchievements: () => void }) {
+  const t = useT();
+  const lang = useLang();
   const { stats, achievements, connected } = useGame();
   const unlockedCount = achievements.filter((item) => item.unlockedAt).length;
   const next = achievements
@@ -34,12 +37,12 @@ export function LevelCard({ onOpenAchievements }: { onOpenAchievements: () => vo
             </div>
             <div className="grid min-w-0 flex-1 gap-1.5">
               <p className="font-semibold">
-                Nível {stats.level} · {stats.levelTitle}
+                {t("Nível {level}", { level: stats.level })} · {t(stats.levelTitle)}
               </p>
               <div
                 className="h-2.5 overflow-hidden rounded-full bg-muted"
                 role="progressbar"
-                aria-label="XP até o próximo nível"
+                aria-label={t("XP até o próximo nível")}
                 aria-valuenow={percent}
                 aria-valuemin={0}
                 aria-valuemax={100}
@@ -50,25 +53,28 @@ export function LevelCard({ onOpenAchievements }: { onOpenAchievements: () => vo
                 />
               </div>
               <p className="text-muted-foreground text-xs tabular-nums">
-                {stats.xp.toLocaleString("pt-BR")} XP · faltam{" "}
-                {(stats.levelSize - stats.levelXp).toLocaleString("pt-BR")} para o nível {stats.level + 1}
+                {stats.xp.toLocaleString(lang)} XP ·{" "}
+                {t("faltam {n} para o nível {level}", {
+                  n: (stats.levelSize - stats.levelXp).toLocaleString(lang),
+                  level: stats.level + 1,
+                })}
               </p>
             </div>
           </div>
 
           <div className="grid gap-2">
             <div className="flex items-center justify-between text-sm">
-              <span className="font-medium">Sua semana</span>
+              <span className="font-medium">{t("Sua semana")}</span>
               <span className="flex items-center gap-1 text-muted-foreground">
                 <FlameIcon
                   className={cn("size-4", stats.streak >= 3 ? "flame text-orange-500" : "text-muted-foreground")}
                 />
                 <span data-testid="streak">
-                  {stats.streak} {stats.streak === 1 ? "dia" : "dias"} seguidos
+                  {stats.streak === 1 ? t("1 dia seguido") : t("{n} dias seguidos", { n: stats.streak })}
                 </span>
               </span>
             </div>
-            <ol className="grid grid-cols-7 gap-1.5" aria-label="Dias revisados nesta semana">
+            <ol className="grid grid-cols-7 gap-1.5" aria-label={t("Dias revisados nesta semana")}>
               {stats.week.map((day, index) => {
                 const done = day.count > 0;
                 return (
@@ -85,23 +91,25 @@ export function LevelCard({ onOpenAchievements }: { onOpenAchievements: () => vo
                             : "border-border text-muted-foreground"),
                       )}
                       style={done ? { animationDelay: `${index * 70}ms` } : undefined}
-                      title={`${new Date(`${day.date}T12:00`).toLocaleDateString("pt-BR", { weekday: "long" })}: ${day.count} revisões`}
+                      title={`${new Date(`${day.date}T12:00`).toLocaleDateString(lang, { weekday: "long" })}: ${t("{n} revisões", { n: day.count })}`}
                     >
-                      {done ? <CheckIcon className="size-4" strokeWidth={3} /> : day.isToday ? "hoje" : ""}
+                      {done ? <CheckIcon className="size-4" strokeWidth={3} /> : day.isToday ? t("hoje") : ""}
                     </span>
-                    <span className="text-[11px] text-muted-foreground">{day.label}</span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {new Date(`${day.date}T12:00`).toLocaleDateString(lang, { weekday: "narrow" })}
+                    </span>
                   </li>
                 );
               })}
             </ol>
             <p className="text-muted-foreground text-xs">
               {!connected
-                ? "Conecte o Anki para contar os dias revisados."
+                ? t("Conecte o Anki para contar os dias revisados.")
                 : weekDone === 7
-                  ? "Semana perfeita! Todos os dias revisados. ⭐"
+                  ? t("Semana perfeita! Todos os dias revisados. ⭐")
                   : stats.reviewedToday > 0
-                    ? `${weekDone} de 7 dias nesta semana. Continue amanhã!`
-                    : "Revise hoje para marcar o dia."}
+                    ? t("{n} de 7 dias nesta semana. Continue amanhã!", { n: weekDone })
+                    : t("Revise hoje para marcar o dia.")}
             </p>
           </div>
         </div>
@@ -109,16 +117,16 @@ export function LevelCard({ onOpenAchievements }: { onOpenAchievements: () => vo
         <div className="grid content-start gap-2">
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 font-medium text-sm">
-              <TrophyIcon className="size-4 text-amber-500" /> Próximas conquistas
+              <TrophyIcon className="size-4 text-amber-500" /> {t("Próximas conquistas")}
             </span>
             <Button size="xs" variant="ghost" onClick={onOpenAchievements}>
-              {unlockedCount}/{achievements.length} · ver todas
+              {unlockedCount}/{achievements.length} · {t("ver todas")}
             </Button>
           </div>
           {next.length > 0 ? (
             next.map((item) => <AchievementBadge key={item.achievement.id} item={item} compact />)
           ) : (
-            <p className="text-muted-foreground text-sm">Você desbloqueou todas. Lenda! 👑</p>
+            <p className="text-muted-foreground text-sm">{t("Você desbloqueou todas. Lenda! 👑")}</p>
           )}
         </div>
       </CardContent>

@@ -2,6 +2,7 @@
 
 import { CheckCircle2Icon, LayersIcon, Loader2Icon, RefreshCwIcon } from "lucide-react";
 import { forwardRef, useEffect, useId } from "react";
+import { useT } from "@/components/app/common/i18n-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ import { AnkiSetupGuide } from "../anki/anki-setup-guide";
 import { StepHeader } from "./step-header";
 
 export const StepAnki = forwardRef<HTMLHeadingElement>(function StepAnki(_props, ref) {
+  const t = useT();
   const id = useId();
   const settings = useSettings();
   const { mode } = useAnkiClient();
@@ -51,11 +53,13 @@ export const StepAnki = forwardRef<HTMLHeadingElement>(function StepAnki(_props,
             <Loader2Icon className="size-5 shrink-0 animate-spin text-amber-600 dark:text-amber-400" />
           )}
           <p className="flex-1 font-medium text-sm">
-            {connected ? `Anki conectado · ${anki?.decks.length ?? 0} baralhos encontrados` : "Procurando o Anki…"}
+            {connected
+              ? t("Anki conectado · {n} baralhos encontrados", { n: anki?.decks.length ?? 0 })
+              : t("Procurando o Anki…")}
           </p>
           {!connected && (
             <Button size="sm" variant="outline" onClick={() => refetch()} disabled={isFetching}>
-              <RefreshCwIcon className={isFetching ? "animate-spin" : undefined} /> Testar agora
+              <RefreshCwIcon className={isFetching ? "animate-spin" : undefined} /> {t("Testar agora")}
             </Button>
           )}
         </div>
@@ -74,10 +78,12 @@ export const StepAnki = forwardRef<HTMLHeadingElement>(function StepAnki(_props,
       {!connected && <AnkiSetupGuide mode={mode} />}
 
       <details className="group rounded-xl border p-4 text-sm">
-        <summary className="cursor-pointer font-medium text-muted-foreground group-open:mb-3">Opções avançadas</summary>
+        <summary className="cursor-pointer font-medium text-muted-foreground group-open:mb-3">
+          {t("Opções avançadas")}
+        </summary>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="grid gap-1.5">
-            <Label htmlFor={`${id}-url`}>Endereço do AnkiConnect</Label>
+            <Label htmlFor={`${id}-url`}>{t("Endereço do AnkiConnect")}</Label>
             <Input
               id={`${id}-url`}
               value={settings.ankiUrl}
@@ -85,7 +91,7 @@ export const StepAnki = forwardRef<HTMLHeadingElement>(function StepAnki(_props,
             />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor={`${id}-key`}>Chave do AnkiConnect (se configurou uma)</Label>
+            <Label htmlFor={`${id}-key`}>{t("Chave do AnkiConnect (se configurou uma)")}</Label>
             <Input
               id={`${id}-key`}
               type="password"
