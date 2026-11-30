@@ -5,6 +5,7 @@ import { cookies, headers } from "next/headers";
 import { PwaRegister } from "@/components/app/common/pwa-register";
 import { HTML_LANG, LOCALE_COOKIE, type Locale, OG_LOCALE, resolveLocale, translate } from "@/lib/i18n/core";
 import { readCspNonce } from "@/lib/server/security-headers";
+import { siteUrl } from "@/lib/server/site-url";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -21,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
   );
   return {
     // Endereço público, usado nas prévias de link (LinkedIn, WhatsApp). Na Vercel, o Next usa o domínio do deploy.
-    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+    metadataBase: new URL(siteUrl()),
     title,
     description,
     openGraph: { title, description, type: "website", locale: OG_LOCALE[locale] },
