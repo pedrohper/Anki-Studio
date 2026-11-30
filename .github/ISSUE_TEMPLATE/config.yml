@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/pedrohper/Anki-Studio/security/advisories/new
+    about: Report security issues privately via GitHub Security Advisories instead of a public issue.
+  - name: Step-by-step tutorial & FAQ
+    url: https://github.com/pedrohper/Anki-Studio/blob/main/docs/TUTORIAL.md
+    about: Setup guide and troubleshooting for AnkiConnect, AI keys, and backups.
