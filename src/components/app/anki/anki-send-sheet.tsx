@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeftIcon, CheckCircle2Icon, DownloadIcon, PlugIcon, SendIcon } from "lucide-react";
-import { useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { useT } from "@/components/app/common/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -18,6 +18,7 @@ export function AnkiSendSheet({
   open,
   onOpenChange,
   count,
+  returnFocus,
   onSend,
   onDownload,
   downloadDisabled = false,
@@ -26,6 +27,7 @@ export function AnkiSendSheet({
   onOpenChange: (open: boolean) => void;
   /** Quantos cards vão ser enviados. */
   count: number;
+  returnFocus: RefObject<HTMLButtonElement | null>;
   onSend: () => void;
   onDownload: () => void;
   downloadDisabled?: boolean;
@@ -34,7 +36,14 @@ export function AnkiSendSheet({
   const { mode } = useAnkiClient();
   const { data: anki } = useAnkiStatus();
   const connected = Boolean(anki?.connected);
+  const title = useRef<HTMLHeadingElement>(null);
   const [view, setView] = useState<"choose" | "guide">("choose");
+
+  // Ao trocar de tela, o botão anterior sai do painel e o título recebe o foco.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: o foco acompanha a troca de tela
+  useEffect(() => {
+    if (open) title.current?.focus();
+  }, [open, view]);
 
   const close = (next: boolean) => {
     onOpenChange(next);
@@ -46,9 +55,11 @@ export function AnkiSendSheet({
       <SheetContent
         className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
         data-testid="anki-send-sheet"
+        initialFocus={title}
+        finalFocus={returnFocus}
       >
         <SheetHeader className="pr-12">
-          <SheetTitle className="text-lg">
+          <SheetTitle ref={title} tabIndex={-1} className="text-lg">
             {view === "guide" ? t("Conectar o Anki em 2 minutos") : t("Como você quer levar os cards para o Anki?")}
           </SheetTitle>
           <SheetDescription>
@@ -60,7 +71,7 @@ export function AnkiSendSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="grid gap-5 px-4 pb-6">
+        <div className="grid min-w-0 grid-cols-1 gap-5 px-4 pb-6">
           {connected && (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm">
               <CheckCircle2Icon className="size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
@@ -88,7 +99,9 @@ export function AnkiSendSheet({
                     {t("2 minutos, uma vez só. Depois os cards vão direto para os seus baralhos.")}
                   </p>
                 </div>
-                <Button onClick={() => setView("guide")}>{t("Conectar o Anki (2 min)")}</Button>
+                <Button variant="outline" onClick={() => setView("guide")}>
+                  {t("Conectar o Anki (2 min)")}
+                </Button>
               </div>
               <div className="grid content-between gap-4 rounded-xl border p-4">
                 <div className="grid gap-1.5">

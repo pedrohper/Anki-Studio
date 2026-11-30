@@ -1035,4 +1035,79 @@ export const FR: Record<string, string> = {
     "Elles sont stockées uniquement dans ce navigateur. À chaque requête, la clé passe par le serveur d'Anki Studio jusqu'au fournisseur, sans être conservée.",
   "O Anki Studio funciona com vários provedores. Você usa a sua própria chave, que fica guardada só neste navegador e passa pelo servidor até o provedor a cada pedido, sem ser guardada. Cada material custa poucos centavos.":
     "Anki Studio fonctionne avec plusieurs fournisseurs. Vous utilisez votre propre clé, stockée uniquement dans ce navigateur, qui passe par le serveur jusqu'au fournisseur à chaque requête, sans être conservée. Chaque contenu coûte quelques centimes.",
+  "Como você quer levar os cards para o Anki?": "Comment voulez-vous transférer vos cartes dans Anki ?",
+  "O Anki Desktop não está conectado. Escolha um caminho: os dois funcionam.":
+    "Anki Desktop est déconnecté. Choisissez comment transférer vos cartes.",
+  "Anki conectado! Já dá para enviar.": "Anki est connecté. Vous pouvez envoyer vos cartes.",
+  "2 minutos, uma vez só. Depois os cards vão direto para os seus baralhos.":
+    "Deux minutes, une seule fois. Vos cartes iront ensuite directement dans vos paquets.",
+  "Sem instalar nada: baixe o arquivo e abra no Anki (até no celular).":
+    "Téléchargez le fichier et ouvrez-le dans Anki, même sur mobile.",
+  "O Chrome pode pedir permissão para acessar dispositivos da sua rede local. Clique em {allow}.":
+    "Chrome peut demander l’accès aux appareils de votre réseau local. Cliquez sur {allow}.",
+  Permitir: "Autoriser",
+  "Já instalei, verificar agora": "Je l’ai installé, vérifier",
+  "Clique em Salvar. A mudança vale depois de reiniciar o Anki, que é o próximo passo.":
+    "Cliquez sur Enregistrer. La modification prendra effet au redémarrage d’Anki à l’étape suivante.",
+  "É só um exemplo: nada vai para o Anki. Gostou?": "Prêt à essayer avec votre propre contenu ?",
+  "Gerar com o meu material": "Générer avec mon contenu",
+  "Escolha um modelo: a aba abre com um exemplo de revisão pronto, sem precisar de chave.":
+    "Choisissez un modèle pour ouvrir un exemple de révision sans clé API.",
+  "Dos meus baralhos do Anki": "À partir de mes paquets Anki",
+  "Explore o exemplo antes de transformar seus baralhos em abas.":
+    "Explorez un exemple avant de transformer vos paquets en onglets.",
+  "Para revisar hoje": "À réviser aujourd’hui",
+  "Abrir a aba": "Ouvrir l’onglet",
+  "Seu progresso": "Votre progression",
+  "Aba de destino": "Onglet de destination",
+  "Escolher automaticamente": "Choisir automatiquement",
+  "Lembrar neste dispositivo": "Mémoriser sur cet appareil",
+  "Computador compartilhado? Desmarque: a chave some quando você fechar o navegador.":
+    "Ordinateur partagé ? Décochez pour effacer les clés à la fermeture du navigateur.",
+  "Chave salva só nesta sessão": "Clé enregistrée pour cette session uniquement",
+  "Crie uma conta na DeepSeek": "Créez un compte DeepSeek",
+  "Adicione US$ 2 de crédito (dá para centenas de materiais)":
+    "Ajoutez 2 USD de crédit (assez pour des centaines de documents)",
+  "Crie a chave e copie para cá": "Créez votre clé et collez-la ici",
+  "Quer testar sem pagar? Gemini e Groq têm plano gratuito.":
+    "Vous voulez essayer gratuitement ? Gemini et Groq proposent des offres gratuites.",
+  "Usar {name}": "Utiliser {name}",
+  "Cole sua chave da {name} para continuar": "Collez votre clé {name} pour continuer",
+  "Falta só a chave da IA ({name})": "Ajoutez votre clé IA ({name})",
+  "Seus cards são gerados com a sua própria chave. Ela fica só neste navegador.":
+    "Utilisez votre clé pour générer des cartes. Elle est enregistrée uniquement dans ce navigateur.",
+  "Ainda não tem chave? 3 passos": "Besoin d’une clé ? Suivez ces 3 étapes",
+  "DeepSeek + Groq: {cost} a cada 100 materiais (≈ 1 centavo por material).":
+    "DeepSeek + Groq coûte {cost} pour 100 documents (≈ 1 centime par document).",
+  "Escolher outro provedor": "Choisir un autre fournisseur",
+  "Detalhes de preço": "Détails des tarifs",
+  "Ver o exemplo": "Ouvrir l’exemple",
+  "Recomendado:": "Recommandé :",
+  "(≈ 1 centavo por material)": "(≈ 1 centime par document)",
+  "Em uso": "En cours d’utilisation",
+  "Como conseguir a chave da DeepSeek": "Comment obtenir une clé DeepSeek",
+  "As abas prontas abrem com um exemplo de revisão para você explorar antes de configurar qualquer coisa.":
+    "Les modèles s’ouvrent sur un exemple de révision à explorer immédiatement.",
+  "Não consegui criar a aba.": "Impossible de créer l’onglet.",
+  "Apoie o projeto": "Soutenir le projet",
+  "Apoie com Pix": "Soutenir via Pix",
+  "O Anki Studio é gratuito e de código aberto. Qualquer valor ajuda a manter o projeto.":
+    "Anki Studio est gratuit et open source. Chaque don contribue à sa maintenance.",
+  "Chave Pix: {key}": "Clé Pix : {key}",
+  "Copiar chave Pix": "Copier la clé Pix",
+  "Exemplo de revisão": "Exemple de révision",
+  "Exemplo pronto: explore à vontade": "Explorez un exemple de révision",
+  "Estes cards vieram de um material de exemplo e já passaram por um revisor. Aplique uma correção, desmarque um card ou edite. Nada é enviado e não precisa de chave.":
+    "Essayez d’appliquer une correction, de désélectionner une carte ou de modifier l’exemple. Vous pouvez l’explorer sans clé API.",
+  "Ver o material de exemplo": "Voir le contenu de l’exemple",
+  "Fechar exemplo": "Fermer l’exemple",
+  "Com um exemplo pronto": "Avec un exemple de révision",
+  "Escolha uma aba e veja um exemplo de revisão pronto, sem chave e sem cadastro. A chave da IA só é pedida quando você gerar os seus próprios cards.":
+    "Choisissez un onglet pour explorer un exemple sans compte ni clé. Une clé IA sera nécessaire pour générer vos cartes.",
+  "Estudo geral": "Étude générale",
+  "Idioma i+1": "Langue i+1",
+  "Aulas, PDFs, artigos e vídeos de qualquer matéria viram cards que ensinam.":
+    "Transformez cours, PDF, articles et vidéos de toute matière en cartes.",
+  "Palavras novas viram frases com áudio e alerta de falso cognato.":
+    "Apprenez des mots dans des phrases avec audio et alertes sur les faux amis.",
 };

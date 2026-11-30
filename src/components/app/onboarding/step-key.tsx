@@ -58,7 +58,8 @@ export const StepKey = forwardRef<HTMLHeadingElement>(function StepKey(_props, r
     const untouched =
       current.generator.provider === RECOMMENDED_COMBO.generator.provider &&
       !current.generator.model &&
-      !current.reviewer;
+      !current.reviewer &&
+      !current.hadAiKey;
     if (untouched) updateSettings({ reviewer: RECOMMENDED_COMBO.reviewer });
   }, []);
 
@@ -135,14 +136,14 @@ export const StepKey = forwardRef<HTMLHeadingElement>(function StepKey(_props, r
                 <DeepSeekGuide />
               </div>
             )}
-            <KeyField provider={generator.provider} size="lg" showRemember />
+            <KeyField key={generator.provider} provider={generator.provider} size="lg" showRemember />
           </>
         )}
         <ModelField value={generator} onChange={setGenerator} />
         <FreeTierHint current={generator.provider} onChoose={choose} />
       </section>
 
-      <details className="group rounded-xl border p-4" open={!isRecommended && generator.provider !== "deepseek"}>
+      <details className="group rounded-xl border p-4">
         <summary className="cursor-pointer font-medium text-sm">{t("Escolher outro provedor")}</summary>
         <div className="mt-4 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t("Provedor de IA")}>
           {providers.map((item) => {

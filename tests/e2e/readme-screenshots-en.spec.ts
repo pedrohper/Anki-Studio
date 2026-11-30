@@ -198,22 +198,33 @@ test("en: onboarding", async ({ page }) => {
   await mockEnglish(page);
   await page.goto("/");
   await hideToasts(page);
-  await page.screenshot({ path: `${OUT}/onboarding-welcome.png` });
-  await page.getByTestId("onboarding-next").click();
-  await page.getByRole("button", { name: "Use this combo" }).click();
-  await page.waitForTimeout(700);
-  await page.screenshot({ path: `${OUT}/onboarding-ai.png` });
+  await expect(page.getByRole("heading", { name: "Your AI flashcard studio" })).toBeVisible();
+  await page.screenshot({ path: `${OUT}/onboarding-welcome.png`, animations: "disabled" });
+  await page.getByRole("button", { name: "Skip setup" }).click();
+  await expect(page.getByTestId("sample-review")).toBeVisible();
+  await page.getByRole("button", { name: "Generate with my material" }).click();
+  await page.getByLabel("Study material").fill("Mitochondria turn nutrients into ATP through cellular respiration.");
+  await page.getByTestId("generate").click();
+  const key = page.getByTestId("inline-key-card");
+  await expect(key).toBeVisible();
+  await key.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${OUT}/onboarding-ai.png`, animations: "disabled" });
 });
 
 test("en: Anki setup guide", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1600 });
-  await mockBackend(page, { onboarding: true, serverKey: true, anki: false });
+  await mockBackend(page, { anki: false });
+  await mockEnglish(page);
+  await page.route("**/api/anki", (route) =>
+    route.fulfill({ status: 502, json: { error: { message: "Anki closed", code: "anki_unreachable" } } }),
+  );
   await page.goto("/");
-  await page.getByTestId("onboarding-next").click();
-  await page.getByTestId("onboarding-next").click();
-  await expect(page.getByTestId("onboarding-anki-status")).toContainText("Looking for Anki");
-  await page.waitForTimeout(700);
-  await page.screenshot({ path: `${OUT}/anki-setup.png` });
+  await generate(page);
+  await page.getByTestId("send-to-anki").click();
+  const sheet = page.getByTestId("anki-send-sheet");
+  await sheet.getByRole("button", { name: "Connect Anki (2 min)" }).click();
+  await expect(sheet.getByTestId("local-network-callout")).toBeVisible();
+  await page.screenshot({ path: `${OUT}/anki-setup.png`, animations: "disabled" });
 });
 
 test("en: new tab", async ({ page }) => {

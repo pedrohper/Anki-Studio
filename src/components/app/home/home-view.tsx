@@ -22,7 +22,7 @@ import { greetingFor, lastNDays, studyStreak, sumDue, toIsoDay } from "@/lib/sha
 import { tabForDeck } from "@/lib/tab-match";
 import { cn } from "@/lib/utils";
 import type { GenerationDraft } from "../cards/material-input";
-import { LevelStrip } from "../game/level-card";
+import { LevelCard } from "../game/level-card";
 import { useWeakSpotsCache } from "../weak-spots/weak-spots-view";
 import { QuickCapture } from "./quick-capture";
 import { ReviewsChart } from "./reviews-chart";
@@ -89,7 +89,7 @@ export function HomeView({
   onImportDecks: () => void;
   onOpenSettings: () => void;
   /** Cria a aba do modelo e abre com o exemplo pronto. */
-  onStartTemplate: (kind: "general" | "vocab") => void;
+  onStartTemplate: (kind: "general" | "vocab" | "decks") => void;
 }) {
   const t = useT();
   const lang = useLang();
@@ -168,13 +168,13 @@ export function HomeView({
               ))}
               <button
                 type="button"
-                onClick={onImportDecks}
-                className="grid content-start gap-2 rounded-xl border border-dashed bg-card p-4 text-left transition-colors hover:border-primary/50 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={() => onStartTemplate("decks")}
+                className="grid content-start gap-2 rounded-xl border bg-card p-4 text-left transition-colors hover:border-primary/50 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <LayersIcon className="size-7 text-primary" aria-hidden />
                 <span className="font-medium">{t("Dos meus baralhos do Anki")}</span>
                 <span className="text-muted-foreground text-sm">
-                  {t("A IA lê cada baralho e cria uma aba com o prompt certo.")}
+                  {t("Explore o exemplo antes de transformar seus baralhos em abas.")}
                 </span>
               </button>
             </div>
@@ -189,7 +189,7 @@ export function HomeView({
           data-testid="due-today"
         >
           {isPending ? (
-            <Skeleton className="h-6 w-72" />
+            <Skeleton className="h-6 w-full max-w-72" />
           ) : (
             <div className="flex flex-wrap items-center gap-3">
               <CalendarCheckIcon className="size-5 shrink-0 text-primary" />
@@ -223,7 +223,7 @@ export function HomeView({
           )}
           {dueDecks.length > 0 && (
             <ul className="flex flex-wrap gap-2" data-testid="deck-due-list">
-              {dueDecks.slice(0, 8).map((stat) => {
+              {dueDecks.map((stat) => {
                 const tab = tabForDeck(tabs, stat.name);
                 const total = stat.newCount + stat.learnCount + stat.reviewCount;
                 return (
@@ -286,21 +286,6 @@ export function HomeView({
         )
       )}
 
-      {decksWithoutTab.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4 text-sm">
-          <LayersIcon className="size-5 text-primary" />
-          <p className="min-w-0 flex-1">
-            {decksWithoutTab.length === 1
-              ? t("O baralho {deck} ainda não tem aba.", { deck: decksWithoutTab[0]?.root ?? "" })
-              : t("{n} baralhos do seu Anki ainda não têm aba.", { n: decksWithoutTab.length })}{" "}
-            {t("A IA lê cada um e cria a aba com o prompt certo.")}
-          </p>
-          <Button size="sm" onClick={onImportDecks}>
-            {t("Transformar em abas")}
-          </Button>
-        </div>
-      )}
-
       <Card size="sm">
         <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
           <div className="grid min-w-0 flex-1 gap-1">
@@ -329,7 +314,7 @@ export function HomeView({
       </Card>
 
       <section className="grid gap-3" aria-label={t("Seu progresso")}>
-        <LevelStrip onOpenAchievements={onOpenAchievements} />
+        <LevelCard onOpenAchievements={onOpenAchievements} />
 
         {showStats && (
           <div className={cn("grid gap-3", connected ? "sm:grid-cols-3" : "sm:grid-cols-1")}>
@@ -363,6 +348,21 @@ export function HomeView({
           </Card>
         )}
       </section>
+
+      {tabs.length > 0 && decksWithoutTab.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4 text-sm">
+          <LayersIcon className="size-5 text-primary" />
+          <p className="min-w-0 flex-1">
+            {decksWithoutTab.length === 1
+              ? t("O baralho {deck} ainda não tem aba.", { deck: decksWithoutTab[0]?.root ?? "" })
+              : t("{n} baralhos do seu Anki ainda não têm aba.", { n: decksWithoutTab.length })}{" "}
+            {t("A IA lê cada um e cria a aba com o prompt certo.")}
+          </p>
+          <Button size="sm" onClick={onImportDecks}>
+            {t("Transformar em abas")}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

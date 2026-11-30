@@ -85,7 +85,8 @@ function load(): Settings {
   loaded = true;
   try {
     const raw = safeGet(() => localStorage, STORAGE_KEY);
-    const parsed = settingsSchema.parse(raw ? JSON.parse(raw) : {});
+    // Configurações antigas sem preferência gravada usavam a sessão por padrão.
+    const parsed = settingsSchema.parse(raw ? { rememberKey: false, ...JSON.parse(raw) } : {});
     const session = readSessionKeys();
     // Lembrando: o disco manda, mas chaves que só estavam na sessão (ex.: visita sem
     // configurações gravadas) não se perdem e passam a ser lembradas no próximo salvamento.
@@ -95,7 +96,7 @@ function load(): Settings {
     const ttsKeys = parsed.rememberKey ? { ...session.ttsKeys, ...parsed.ttsKeys } : session.ttsKeys;
     const ankiKey = parsed.rememberKey ? parsed.ankiKey || session.ankiKey : session.ankiKey || parsed.ankiKey;
     // Migração da primeira versão, que só tinha a chave da DeepSeek.
-    const legacy = parsed.rememberKey ? parsed.apiKey : (safeGet(() => sessionStorage, LEGACY_SESSION_KEY) ?? "");
+    const legacy = (parsed.rememberKey && parsed.apiKey) || (safeGet(() => sessionStorage, LEGACY_SESSION_KEY) ?? "");
     if (legacy && !providerKeys.deepseek) providerKeys.deepseek = legacy;
     current = {
       ...parsed,

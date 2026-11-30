@@ -27,13 +27,13 @@ export const ANKI_CONNECT_CODE = "2055492159";
 
 function Step({ number, title, children }: { number: number; title: string; children?: React.ReactNode }) {
   return (
-    <li className="grid grid-cols-[2rem_1fr] gap-3">
+    <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-3">
       <span className="grid size-8 place-items-center rounded-full bg-primary font-semibold text-primary-foreground text-sm">
         {number}
       </span>
-      <div className="grid min-w-0 gap-2 pt-1">
+      <div className="grid min-w-0 grid-cols-1 gap-2 pt-1">
         <p className="font-medium">{title}</p>
-        {children && <div className="grid gap-2.5 text-muted-foreground text-sm">{children}</div>}
+        {children && <div className="grid min-w-0 grid-cols-1 gap-2.5 text-muted-foreground text-sm">{children}</div>}
       </div>
     </li>
   );
@@ -44,7 +44,7 @@ function CodeLine({ value, copyLabel, big = false }: { value: string; copyLabel:
     <div className="flex items-center gap-2 rounded-lg border bg-muted/60 py-1.5 pr-1.5 pl-3">
       <pre
         className={cn(
-          "min-w-0 flex-1 overflow-x-auto whitespace-pre font-mono text-foreground",
+          "min-w-0 flex-1 whitespace-pre-wrap break-all font-mono text-foreground",
           big ? "font-semibold text-lg tracking-widest" : "text-xs leading-5",
         )}
       >
@@ -120,9 +120,9 @@ export function LocalNetworkCallout({ className }: { className?: string }) {
     >
       <ShieldAlertIcon className="mt-0.5 size-4 shrink-0 text-sky-700 dark:text-sky-300" />
       <span>
-        {t("O navegador vai pedir permissão para acessar dispositivos da sua rede local. Clique em")}{" "}
-        <strong>{t("Permitir")}</strong>
-        {t(": é assim que o site fala com o Anki do seu computador.")}
+        {t("O Chrome pode pedir permissão para acessar dispositivos da sua rede local. Clique em {allow}.", {
+          allow: t("Permitir"),
+        })}
       </span>
     </p>
   );
@@ -133,7 +133,7 @@ export function LocalNetworkCallout({ className }: { className?: string }) {
  * terminou ("Já instalei, verificar agora"): antes disso, mostra o aviso da
  * permissão de rede local.
  */
-function LiveCheck({ showNetworkHint }: { showNetworkHint: boolean }) {
+function LiveCheck() {
   const t = useT();
   const { data, refetch, isFetching } = useAnkiStatus();
   const connected = data?.connected ?? false;
@@ -147,7 +147,6 @@ function LiveCheck({ showNetworkHint }: { showNetworkHint: boolean }) {
   if (!connected && !checking) {
     return (
       <div className="grid gap-3" data-testid="anki-live-check">
-        {showNetworkHint && <LocalNetworkCallout />}
         <Button
           className="justify-self-start"
           onClick={() => {
@@ -209,8 +208,9 @@ export function AnkiSetupGuide({
   const shortcut = isMac ? "⌘ Cmd + Shift + A" : "Ctrl + Shift + A";
 
   return (
-    <div className={cn("grid gap-6", className)}>
-      <ol className="grid gap-7" data-testid="anki-setup-guide">
+    <div className={cn("grid min-w-0 grid-cols-1 gap-6", className)}>
+      {liveCheck && mode !== "proxy" && <LocalNetworkCallout />}
+      <ol className="grid min-w-0 grid-cols-1 gap-7" data-testid="anki-setup-guide">
         <Step number={1} title={t("Instale o Anki no computador")}>
           <p>
             {t("Precisa ser o")} <strong className="text-foreground">Anki Desktop</strong>{" "}
@@ -327,7 +327,7 @@ export function AnkiSetupGuide({
         </Step>
       </ol>
 
-      {liveCheck && <LiveCheck showNetworkHint={mode !== "proxy"} />}
+      {liveCheck && <LiveCheck />}
 
       <details className="rounded-xl border p-4 text-sm">
         <summary className="flex cursor-pointer items-center gap-2 font-medium">

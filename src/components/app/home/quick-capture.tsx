@@ -40,8 +40,10 @@ export function QuickCapture({
   const [file, setFile] = useState<{ name: string; text: string } | null>(null);
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const { generator } = useEffectiveModels();
-  const hasAi = useHasAiAccess();
+  const [tabId, setTabId] = useState("");
+  const targetTab = tabs.find((tab) => tab.id === tabId) ?? (tabs.length === 1 ? tabs[0] : undefined);
+  const { generator } = useEffectiveModels(targetTab);
+  const hasAi = useHasAiAccess(targetTab);
   const { hadAiKey } = useSettings();
   /** Pediu para mandar sem chave: pede a chave aqui mesmo e manda assim que ela for validada. */
   const [askKey, setAskKey] = useState(false);
@@ -83,9 +85,9 @@ export function QuickCapture({
       if (material.length < 20) throw new Error("Escreva, cole ou arraste um pouco mais de conteúdo.");
       const materialError = generationMaterialError(material);
       if (materialError) throw new Error(materialError);
-      if (tabs.length === 1 && tabs[0]) {
+      if (targetTab) {
         return {
-          tabId: tabs[0].id,
+          tabId: targetTab.id,
           reason: "",
           draft: {
             mode: "material",
@@ -120,8 +122,15 @@ export function QuickCapture({
     onError: (error) => toast.error(error.message),
   });
 
+  const { mutate: sendCapture } = send;
+  useEffect(() => {
+    if (!askKey || !hasAi) return;
+    setAskKey(false);
+    sendCapture();
+  }, [askKey, hasAi, sendCapture]);
+
   function submit() {
-    if (send.isPending) return;
+    if (send.isPending || (!text.trim() && !file)) return;
     if (!hasAi) {
       setAskKey(true);
       return;
@@ -181,12 +190,31 @@ export function QuickCapture({
         }}
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="flex min-w-0 items-center gap-2 text-sm">
+          {t("Aba de destino")}
+          <select
+            className="h-8 min-w-0 max-w-44 rounded-lg border bg-background px-2"
+            value={targetTab?.id ?? ""}
+            onChange={(event) => {
+              setAskKey(false);
+              setTabId(event.target.value);
+            }}
+            disabled={send.isPending || tabs.length === 1}
+          >
+            {tabs.length > 1 && <option value="">{t("Escolher automaticamente")}</option>}
+            {tabs.map((tab) => (
+              <option key={tab.id} value={tab.id}>
+                {tab.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <Button variant="ghost" size="sm" onClick={() => input.current?.click()} disabled={readFile.isPending}>
           {readFile.isPending ? <Loader2Icon className="animate-spin" /> : <FileTextIcon />} {t("Escolher arquivo")}
         </Button>
         <Button onClick={submit} disabled={send.isPending || (!text.trim() && !file)} data-testid="quick-capture-send">
           {send.isPending ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
-          {send.isPending ? t("Descobrindo a aba…") : t("Mandar para a aba certa")}
+          {targetTab ? t("Gerar cards") : send.isPending ? t("Descobrindo a aba…") : t("Mandar para a aba certa")}
         </Button>
       </div>
       {askKey && !hasAi && (
@@ -194,10 +222,7 @@ export function QuickCapture({
           provider={generator.provider}
           returning={hadAiKey}
           onCancel={() => setAskKey(false)}
-          onValid={() => {
-            setAskKey(false);
-            send.mutate();
-          }}
+          canSwitchProvider={!targetTab?.llm?.generator}
         />
       )}
       <input

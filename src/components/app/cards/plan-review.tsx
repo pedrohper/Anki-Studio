@@ -58,11 +58,12 @@ export function PlanReview({
   const t = useT();
   const { plan, items } = review;
   const queryClient = useQueryClient();
-  const { data: anki } = useAnkiStatus();
+  const { data: anki, refetch: checkAnki } = useAnkiStatus();
   const { client } = useAnkiClient();
   const audioCache = useRef(new Map<string, Audio>());
   const [audioLoadingId, setAudioLoadingId] = useState<string | null>(null);
   /** Anki desconectado na hora de enviar: oferece conectar ou baixar o .apkg. */
+  const sendButton = useRef<HTMLButtonElement>(null);
   const [sendSheetOpen, setSendSheetOpen] = useState(false);
 
   const preparedItems = items.map(prepareItem);
@@ -225,6 +226,8 @@ export function PlanReview({
     },
     onError: (error) => {
       if (error instanceof AnkiError && error.kind === "offline") {
+        void checkAnki();
+        setSendSheetOpen(true);
         toast.error("Não consegui falar com o Anki. Abra o Anki Desktop ou baixe o .apkg.");
       } else toast.error(error.message);
     },
@@ -378,7 +381,7 @@ export function PlanReview({
                   item={item}
                   index={index}
                   onChange={(next) => updateItem(index, next)}
-                  onPlayAudio={tab.features.audio ? () => playAudio(item) : undefined}
+                  onPlayAudio={!sample && tab.features.audio ? () => playAudio(item) : undefined}
                   audioLoading={audioLoadingId === item.card.id}
                   validationError={invalidCards.get(item.card.id)}
                 />
@@ -417,6 +420,7 @@ export function PlanReview({
               onClick={() =>
                 anki?.connected ? send.mutate({ selected: pending, submitted: review }) : setSendSheetOpen(true)
               }
+              ref={sendButton}
               data-testid="send-to-anki"
             >
               {send.isPending ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
@@ -437,6 +441,7 @@ export function PlanReview({
           open={sendSheetOpen}
           onOpenChange={setSendSheetOpen}
           count={pending.length}
+          returnFocus={sendButton}
           onSend={() => send.mutate({ selected: pending, submitted: review })}
           onDownload={() => exportApkg.mutate({ selected: included, submitted: review })}
           downloadDisabled={apkgDisabled}

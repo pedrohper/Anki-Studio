@@ -18,9 +18,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useReviewDrafts } from "@/hooks/use-review-drafts";
-import { useEffectiveModels, useHasAiAccess, useSaveTab, useTabs } from "@/hooks/use-studio";
+import { useSaveTab, useTabs } from "@/hooks/use-studio";
 import { tabFromExport } from "@/lib/client/backup";
-import { updateSettings, useIsClient, useSettings } from "@/lib/client/settings";
+import { getSettings, updateSettings, useIsClient, useSettings } from "@/lib/client/settings";
 import { toast } from "@/lib/client/toast";
 import { createTemplateTab } from "@/lib/default-tabs";
 import type { Tab } from "@/lib/schemas/tab";
@@ -36,7 +36,6 @@ import { ThemeToggle } from "./common/theme-toggle";
 import { AchievementsView } from "./game/achievements-view";
 import { GameWatcher } from "./game/game-watcher";
 import { HomeView } from "./home/home-view";
-import { InlineKeyCard } from "./llm/key-quickstart";
 import { Onboarding, type OnboardingResult } from "./onboarding/onboarding";
 import { SettingsDialog } from "./settings/settings-dialog";
 import { HistorySheet } from "./tabs/history-sheet";
@@ -79,12 +78,17 @@ export function Studio() {
   const importInput = useRef<HTMLInputElement>(null);
   const isClient = useIsClient();
   const locale = useLocale();
-  const { onboardingDone, onboardingSeen, hadAiKey } = useSettings();
+  const { onboardingDone, onboardingSeen } = useSettings();
   // Só decide depois de montar no navegador, para não piscar o onboarding para quem já configurou.
   const showOnboarding = isClient && !onboardingDone;
   /** Aba aberta com a revisão de exemplo (primeiro acesso ou modelo do estado vazio). */
-  const [sampleTabId, setSampleTabId] = useState<string | null>(null);
+  const [sample, setSample] = useState<{ tabId: string; fromDecks?: boolean } | null>(null);
   const [pixOpen, setPixOpen] = useState(false);
+  const [returningVisit, setReturningVisit] = useState(false);
+
+  useEffect(() => {
+    setReturningVisit(getSettings().onboardingDone);
+  }, []);
 
   function finishOnboarding({ tab }: OnboardingResult) {
     // Primeira vez (guia curto): a aba pronta abre com o exemplo, para ver o produto antes de configurar.
@@ -93,17 +97,18 @@ export function Studio() {
     if (tab === "new") setCreating(true);
     else if (tab === "import") setImportingDecks(true);
     else if (tab) {
-      if (firstRun) setSampleTabId(tab);
+      if (firstRun) setSample({ tabId: tab });
       selectTab(tab);
-    } else selectTab(HOME);
+    } else if (firstRun) void startTemplate("general");
+    else selectTab(HOME);
   }
 
   /** Estado vazio do Início: recria a aba do modelo (se preciso) e abre com o exemplo. */
-  async function startTemplate(kind: "general" | "vocab") {
+  async function startTemplate(kind: "general" | "vocab" | "decks") {
     try {
-      const tab = createTemplateTab(kind, locale);
+      const tab = createTemplateTab(kind === "decks" ? "general" : kind, locale);
       if (!tabs?.some((item) => item.id === tab.id)) await saveTab.mutateAsync(tab);
-      setSampleTabId(tab.id);
+      setSample({ tabId: tab.id, fromDecks: kind === "decks" });
       selectTab(tab.id);
     } catch {
       toast.error(t("Não consegui criar a aba."));
@@ -147,8 +152,6 @@ export function Studio() {
   useEffect(() => {
     if (activeTabId) ensureTabLoaded(activeTabId);
   }, [activeTabId, ensureTabLoaded]);
-  const hasAi = useHasAiAccess(activeTab);
-  const { generator } = useEffectiveModels(activeTab);
 
   async function importTabFile(file: File) {
     try {
@@ -279,12 +282,6 @@ export function Studio() {
         </nav>
 
         <main className="grid min-w-0 content-start gap-6">
-          {!hasAi && hadAiKey && !activeTab && (
-            <div id="inline-key-top">
-              <InlineKeyCard provider={generator.provider} returning onOpenSettings={() => setSettingsOpen(true)} />
-            </div>
-          )}
-
           {tabsFailed && !tabs ? (
             <Alert variant="destructive">
               <AlertTitle>{t("Não consegui carregar suas abas")}</AlertTitle>
@@ -338,9 +335,10 @@ export function Studio() {
               }}
               onTabCreated={(tab: Tab) => selectTab(tab.id)}
               autoDraft={autoDrafts[activeTab.id]}
-              showSample={sampleTabId === activeTab.id}
-              onDismissSample={() => setSampleTabId((current) => (current === activeTab.id ? null : current))}
-              onOpenSettings={() => setSettingsOpen(true)}
+              showSample={sample?.tabId === activeTab.id}
+              returningVisit={returningVisit}
+              onDismissSample={() => setSample((current) => (current?.tabId === activeTab.id ? null : current))}
+              onImportSampleDecks={sample?.fromDecks ? () => setImportingDecks(true) : undefined}
               onAutoDraftStatus={(draft, status) =>
                 setAutoDrafts((current) =>
                   current[activeTab.id]?.draft === draft
@@ -396,7 +394,7 @@ export function Studio() {
           </nav>
           <nav aria-label={t("Apoie o projeto")} className="flex items-center gap-4" data-testid="support-links">
             <span className="flex items-center gap-1.5">
-              <HeartIcon className="size-3.5 text-rose-500" aria-hidden /> {t("Apoie o projeto")}:
+              <HeartIcon className="size-3.5 text-rose-500" aria-hidden /> {t("Apoie o projeto")}
             </span>
             <a className="hover:text-foreground hover:underline" href={SPONSORS_URL} target="_blank" rel="noreferrer">
               GitHub Sponsors

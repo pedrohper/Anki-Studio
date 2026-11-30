@@ -1042,4 +1042,79 @@ export const DE: Record<string, string> = {
     "Sie werden nur in diesem Browser gespeichert. Bei jeder Anfrage geht der Schlüssel über den Anki-Studio-Server an den Anbieter und wird nicht gespeichert.",
   "O Anki Studio funciona com vários provedores. Você usa a sua própria chave, que fica guardada só neste navegador e passa pelo servidor até o provedor a cada pedido, sem ser guardada. Cada material custa poucos centavos.":
     "Anki Studio funktioniert mit mehreren Anbietern. Du nutzt deinen eigenen Schlüssel, der nur in diesem Browser gespeichert wird und bei jeder Anfrage über den Server an den Anbieter geht, ohne gespeichert zu werden. Jedes Material kostet ein paar Cent.",
+  "Como você quer levar os cards para o Anki?": "Wie möchtest du deine Karten in Anki übernehmen?",
+  "O Anki Desktop não está conectado. Escolha um caminho: os dois funcionam.":
+    "Anki Desktop ist getrennt. Wähle, wie du deine Karten übertragen möchtest.",
+  "Anki conectado! Já dá para enviar.": "Anki ist verbunden. Du kannst deine Karten jetzt senden.",
+  "2 minutos, uma vez só. Depois os cards vão direto para os seus baralhos.":
+    "Einmalig zwei Minuten. Danach landen Karten direkt in deinen Stapeln.",
+  "Sem instalar nada: baixe o arquivo e abra no Anki (até no celular).":
+    "Lade die Datei herunter und öffne sie in Anki, auch auf dem Smartphone.",
+  "O Chrome pode pedir permissão para acessar dispositivos da sua rede local. Clique em {allow}.":
+    "Chrome fragt möglicherweise nach Zugriff auf Geräte in deinem lokalen Netzwerk. Klicke auf {allow}.",
+  Permitir: "Zulassen",
+  "Já instalei, verificar agora": "Ich habe es installiert, jetzt prüfen",
+  "Clique em Salvar. A mudança vale depois de reiniciar o Anki, que é o próximo passo.":
+    "Klicke auf Speichern. Die Änderung gilt nach dem Neustart von Anki im nächsten Schritt.",
+  "É só um exemplo: nada vai para o Anki. Gostou?": "Möchtest du es mit deinem eigenen Material ausprobieren?",
+  "Gerar com o meu material": "Mit eigenem Material erstellen",
+  "Escolha um modelo: a aba abre com um exemplo de revisão pronto, sem precisar de chave.":
+    "Wähle eine Vorlage für ein Prüfbeispiel ohne API-Schlüssel.",
+  "Dos meus baralhos do Anki": "Aus meinen Anki-Stapeln",
+  "Explore o exemplo antes de transformar seus baralhos em abas.":
+    "Sieh dir ein Beispiel an, bevor du deine Stapel in Tabs umwandelst.",
+  "Para revisar hoje": "Heute fällig",
+  "Abrir a aba": "Tab öffnen",
+  "Seu progresso": "Dein Fortschritt",
+  "Aba de destino": "Zieltab",
+  "Escolher automaticamente": "Automatisch auswählen",
+  "Lembrar neste dispositivo": "Auf diesem Gerät speichern",
+  "Computador compartilhado? Desmarque: a chave some quando você fechar o navegador.":
+    "Gemeinsam genutzter Computer? Deaktiviere die Option, um Schlüssel beim Schließen des Browsers zu löschen.",
+  "Chave salva só nesta sessão": "Schlüssel nur für diese Sitzung gespeichert",
+  "Crie uma conta na DeepSeek": "Erstelle ein DeepSeek-Konto",
+  "Adicione US$ 2 de crédito (dá para centenas de materiais)":
+    "Lade 2 US-Dollar Guthaben auf (genug für Hunderte Materialien)",
+  "Crie a chave e copie para cá": "Erstelle deinen Schlüssel und füge ihn hier ein",
+  "Quer testar sem pagar? Gemini e Groq têm plano gratuito.":
+    "Kostenlos ausprobieren? Gemini und Groq bieten kostenlose Tarife.",
+  "Usar {name}": "{name} verwenden",
+  "Cole sua chave da {name} para continuar": "Füge deinen {name}-Schlüssel ein, um fortzufahren",
+  "Falta só a chave da IA ({name})": "KI-Schlüssel hinzufügen ({name})",
+  "Seus cards são gerados com a sua própria chave. Ela fica só neste navegador.":
+    "Erstelle Karten mit deinem eigenen Schlüssel. Er wird nur in diesem Browser gespeichert.",
+  "Ainda não tem chave? 3 passos": "Du brauchst einen Schlüssel? So geht’s in 3 Schritten",
+  "DeepSeek + Groq: {cost} a cada 100 materiais (≈ 1 centavo por material).":
+    "DeepSeek + Groq kostet {cost} pro 100 Materialien (≈ 1 Cent pro Material).",
+  "Escolher outro provedor": "Anderen Anbieter wählen",
+  "Detalhes de preço": "Preisdetails",
+  "Ver o exemplo": "Beispiel öffnen",
+  "Recomendado:": "Empfohlen:",
+  "(≈ 1 centavo por material)": "(≈ 1 Cent pro Material)",
+  "Em uso": "In Verwendung",
+  "Como conseguir a chave da DeepSeek": "So erhältst du einen DeepSeek-Schlüssel",
+  "As abas prontas abrem com um exemplo de revisão para você explorar antes de configurar qualquer coisa.":
+    "Vorlagen öffnen ein Prüfbeispiel, das du sofort ausprobieren kannst.",
+  "Não consegui criar a aba.": "Der Tab konnte nicht erstellt werden.",
+  "Apoie o projeto": "Das Projekt unterstützen",
+  "Apoie com Pix": "Mit Pix unterstützen",
+  "O Anki Studio é gratuito e de código aberto. Qualquer valor ajuda a manter o projeto.":
+    "Anki Studio ist kostenlos und quelloffen. Jeder Beitrag hilft, das Projekt weiterzuführen.",
+  "Chave Pix: {key}": "Pix-Schlüssel: {key}",
+  "Copiar chave Pix": "Pix-Schlüssel kopieren",
+  "Exemplo de revisão": "Prüfbeispiel",
+  "Exemplo pronto: explore à vontade": "Probiere ein Prüfbeispiel aus",
+  "Estes cards vieram de um material de exemplo e já passaram por um revisor. Aplique uma correção, desmarque um card ou edite. Nada é enviado e não precisa de chave.":
+    "Wende eine Korrektur an, wähle eine Karte ab oder bearbeite das Beispiel. Du kannst es ohne API-Schlüssel ausprobieren.",
+  "Ver o material de exemplo": "Beispielmaterial ansehen",
+  "Fechar exemplo": "Beispiel schließen",
+  "Com um exemplo pronto": "Mit einem Prüfbeispiel",
+  "Escolha uma aba e veja um exemplo de revisão pronto, sem chave e sem cadastro. A chave da IA só é pedida quando você gerar os seus próprios cards.":
+    "Wähle einen Tab und probiere ein Prüfbeispiel ohne Konto und Schlüssel aus. Für deine eigenen Karten brauchst du einen KI-Schlüssel.",
+  "Estudo geral": "Allgemeines Lernen",
+  "Idioma i+1": "Sprache i+1",
+  "Aulas, PDFs, artigos e vídeos de qualquer matéria viram cards que ensinam.":
+    "Erstelle Lernkarten aus Vorlesungen, PDFs, Artikeln und Videos zu jedem Fach.",
+  "Palavras novas viram frases com áudio e alerta de falso cognato.":
+    "Lerne neue Wörter in Sätzen mit Audio und Hinweisen auf falsche Freunde.",
 };
