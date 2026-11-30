@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ChevronDownIcon,
   CreditCardIcon,
@@ -21,24 +22,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useAccount, useInvalidateAccount } from "@/hooks/use-account";
+import { ACCOUNT_QUERY_KEY, useAccount } from "@/hooks/use-account";
 import { openPortal, signOutAccount } from "@/lib/client/billing";
 import { toast } from "@/lib/client/toast";
-import type { AccountStatus } from "@/lib/schemas/billing";
+import { ANONYMOUS_ACCOUNT } from "@/lib/schemas/billing";
 import { CreditsBadge } from "./credits-badge";
 import { formatShortDate } from "./format";
-import { openUpgradeDialog } from "./upgrade-dialog";
-
-export interface AccountMenuProps {
-  /** Sobrescreve os dados da conta (útil em testes). */
-  account?: AccountStatus;
-  /** Mostra a pílula de créditos ao lado do botão da conta. Padrão: true. */
-  showCreditsPill?: boolean;
-  onSignIn?: () => void;
-  onUpgrade?: () => void;
-  onManageSubscription?: () => void | Promise<void>;
-  onSignOut?: () => void | Promise<void>;
-}
+import { openUpgradeDialog } from "./upgrade-events";
 
 function userInitials(name: string | null | undefined, email: string): string {
   const source = name?.trim() || email.trim();
@@ -50,35 +40,21 @@ function userInitials(name: string | null | undefined, email: string): string {
   return source.slice(0, 2).toUpperCase();
 }
 
-export function AccountMenu({
-  account: accountProp,
-  showCreditsPill = true,
-  onSignIn,
-  onUpgrade,
-  onManageSubscription,
-  onSignOut,
-}: AccountMenuProps) {
+export function AccountMenu({ showCreditsPill = true }: { showCreditsPill?: boolean }) {
   const t = useT();
   const lang = useLang();
-  const { data: fetchedAccount } = useAccount();
-  const invalidateAccount = useInvalidateAccount();
+  const { data: account } = useAccount();
+  const queryClient = useQueryClient();
   const [busy, setBusy] = useState<"portal" | "signout" | null>(null);
-
-  const account = accountProp ?? fetchedAccount;
 
   // Fora do modo hosted, o plano pago fica completamente invisível.
   if (!account?.hosted) return null;
 
   if (!account.signedIn) {
     return (
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => (onSignIn ? onSignIn() : openUpgradeDialog("sign_in"))}
-        data-testid="account-sign-in"
-      >
+      <Button variant="outline" size="sm" onClick={() => openUpgradeDialog("sign_in")} aria-label={t("Entrar")}>
         <LogInIcon className="size-3.5" aria-hidden="true" />
-        <span>{t("Entrar")}</span>
+        <span className="hidden sm:inline">{t("Entrar")}</span>
       </Button>
     );
   }
@@ -87,23 +63,17 @@ export function AccountMenu({
   const displayName = account.user?.name?.trim() || email;
   const initials = userInitials(account.user?.name, email);
   const hasSubscription = account.plan === "pro" || account.subscription !== null;
+  const { suggestedCurrency } = account;
 
-  const handleUpgrade = () => {
-    if (onUpgrade) onUpgrade();
-    else openUpgradeDialog("upgrade");
-  };
+  const handleUpgrade = () => openUpgradeDialog("upgrade");
 
   async function handleManage() {
     setBusy("portal");
     try {
-      if (onManageSubscription) {
-        await onManageSubscription();
-      } else {
-        const portal = await openPortal();
-        if (typeof window !== "undefined") window.location.assign(portal.url);
-      }
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("Não foi possível abrir o portal da assinatura."));
+      const portal = await openPortal();
+      window.location.assign(portal.url);
+    } catch {
+      toast.error(t("Não foi possível abrir o portal da assinatura."));
     } finally {
       setBusy(null);
     }
@@ -112,30 +82,22 @@ export function AccountMenu({
   async function handleSignOut() {
     setBusy("signout");
     try {
-      if (onSignOut) {
-        await onSignOut();
-      } else {
-        await signOutAccount();
-        await invalidateAccount();
-      }
+      await signOutAccount();
+      await queryClient.cancelQueries({ queryKey: ACCOUNT_QUERY_KEY });
+      queryClient.setQueryData(ACCOUNT_QUERY_KEY, { ...ANONYMOUS_ACCOUNT, hosted: true, suggestedCurrency });
+      void queryClient.invalidateQueries({ queryKey: ACCOUNT_QUERY_KEY });
       toast.success(t("Você saiu da sua conta."));
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("Não foi possível sair da conta."));
+    } catch {
+      toast.error(t("Não foi possível sair da conta."));
     } finally {
       setBusy(null);
     }
   }
 
   return (
-    <div className="flex items-center gap-1.5" data-testid="account-menu">
+    <div className="flex items-center gap-1.5">
       {showCreditsPill && (
-        <CreditsBadge
-          balance={account.credits.balance}
-          monthlyAllowance={account.credits.monthlyAllowance}
-          renewsAt={account.credits.renewsAt}
-          plan={account.plan}
-          onClick={handleUpgrade}
-        />
+        <CreditsBadge credits={account.credits} onClick={handleUpgrade} className="hidden sm:inline-flex" />
       )}
 
       <DropdownMenu>
@@ -146,7 +108,6 @@ export function AccountMenu({
               size="sm"
               className="max-w-44 gap-1.5 px-2"
               aria-label={t("Conta de {email}", { email: email || displayName })}
-              data-testid="account-menu-trigger"
             />
           }
         >
@@ -160,7 +121,7 @@ export function AccountMenu({
           <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         </DropdownMenuTrigger>
 
-        <DropdownMenuContent align="end" className="w-64" data-testid="account-menu-content">
+        <DropdownMenuContent align="end" className="w-64">
           <div className="grid gap-2 px-2 py-2">
             <div className="flex items-center gap-2.5">
               <span
@@ -176,15 +137,10 @@ export function AccountMenu({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-              <Badge variant={account.plan === "pro" ? "default" : "secondary"} data-testid="account-plan-badge">
+              <Badge variant={account.plan === "pro" ? "default" : "secondary"}>
                 {account.plan === "pro" ? t("Plano Pro") : t("Plano grátis")}
               </Badge>
-              <CreditsBadge
-                balance={account.credits.balance}
-                monthlyAllowance={account.credits.monthlyAllowance}
-                renewsAt={account.credits.renewsAt}
-                plan={account.plan}
-              />
+              <CreditsBadge credits={account.credits} />
             </div>
 
             {account.subscription?.status === "past_due" ? (

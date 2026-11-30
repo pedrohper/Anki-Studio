@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { fetchAccount } from "@/lib/client/billing";
 
 export const ACCOUNT_QUERY_KEY = ["account"] as const;
@@ -9,7 +10,7 @@ export const ACCOUNT_QUERY_KEY = ["account"] as const;
 export function useAccount() {
   return useQuery({
     queryKey: ACCOUNT_QUERY_KEY,
-    queryFn: fetchAccount,
+    queryFn: ({ signal }) => fetchAccount(signal),
     staleTime: 30_000,
     retry: false,
   });
@@ -18,5 +19,5 @@ export function useAccount() {
 /** Invalida o cache de conta após login, logout ou consumo de créditos. */
 export function useInvalidateAccount() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: ACCOUNT_QUERY_KEY });
+  return useCallback(() => queryClient.invalidateQueries({ queryKey: ACCOUNT_QUERY_KEY }), [queryClient]);
 }

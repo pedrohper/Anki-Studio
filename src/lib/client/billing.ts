@@ -1,9 +1,10 @@
 "use client";
 
+import { z } from "zod";
 import { tc } from "@/lib/i18n/client";
 import {
-  ANONYMOUS_ACCOUNT,
   type AccountStatus,
+  ANONYMOUS_ACCOUNT,
   accountStatusSchema,
   type CheckoutRequest,
   type CheckoutResponse,
@@ -49,8 +50,10 @@ async function billingFetch(path: string, init?: RequestInit): Promise<Response>
 }
 
 /** Estado da conta no modo hosted. Fora dele (404), retorna ANONYMOUS_ACCOUNT. */
-export async function fetchAccount(): Promise<AccountStatus> {
+export async function fetchAccount(signal?: AbortSignal): Promise<AccountStatus> {
   const response = await billingFetch("/api/account", {
+    cache: "no-store",
+    signal,
     method: "GET",
     headers: { accept: "application/json" },
   });
@@ -82,18 +85,15 @@ export async function openPortal(): Promise<PortalResponse> {
   return portalResponseSchema.parse(await response.json());
 }
 
-/** Abre o checkout da Paddle (overlay Paddle.js se disponível, ou redireciona para a URL). */
-export function launchCheckout(checkout: CheckoutResponse): boolean {
-  if (typeof window === "undefined") return false;
-  if (window.Paddle?.Checkout?.open) {
-    window.Paddle.Checkout.open({ transactionId: checkout.transactionId });
-    return true;
-  }
+/** Abre o checkout da Paddle (URL da transação, ou overlay se o Paddle.js estiver inicializado). */
+export function launchCheckout(checkout: CheckoutResponse): void {
   if (checkout.url) {
     window.location.assign(checkout.url);
-    return true;
+  } else if (window.Paddle?.Checkout) {
+    window.Paddle.Checkout.open({ transactionId: checkout.transactionId });
+  } else {
+    throw new Error(tc("Não foi possível iniciar o checkout."));
   }
-  return false;
 }
 
 function defaultCallbackUrl(): string {
@@ -105,17 +105,11 @@ export async function signInWithGoogle(callbackURL = defaultCallbackUrl()): Prom
   const response = await billingFetch("/api/auth/sign-in/social", {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ provider: "google", callbackURL }),
+    body: JSON.stringify({ provider: "google", callbackURL, disableRedirect: true }),
   });
   if (!response.ok) throw await parseError(response);
-  try {
-    const data = (await response.json()) as { url?: string };
-    if (data.url && typeof window !== "undefined") {
-      window.location.assign(data.url);
-    }
-  } catch {
-    // Algumas respostas podem redirecionar diretamente ou vir vazias
-  }
+  const { url } = z.object({ url: z.url({ protocol: /^https$/ }) }).parse(await response.json());
+  window.location.assign(url);
 }
 
 /** Envia um link mágico de login para o e-mail informado via Better Auth. */
@@ -135,5 +129,5 @@ export async function signOutAccount(): Promise<void> {
     headers: { "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({}),
   });
-  if (!response.ok && response.status !== 404) throw await parseError(response);
+  if (!response.ok) throw await parseError(response);
 }
