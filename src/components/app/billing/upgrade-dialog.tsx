@@ -19,7 +19,14 @@ import { Label } from "@/components/ui/label";
 import { useAccount, useInvalidateAccount } from "@/hooks/use-account";
 import { type BillingInterval, type Currency, PLANS } from "@/lib/billing/plans";
 import { ApiRequestError } from "@/lib/client/api";
-import { launchCheckout, openPortal, sendMagicLink, signInWithGoogle, startCheckout } from "@/lib/client/billing";
+import {
+  canManageSubscription,
+  launchCheckout,
+  openPortal,
+  sendMagicLink,
+  signInWithGoogle,
+  startCheckout,
+} from "@/lib/client/billing";
 import { CreditsBadge } from "./credits-badge";
 import { PriceOptions, ProPrice } from "./price-options";
 import { subscribeToUpgradeDialog, type UpgradeRequest } from "./upgrade-events";
@@ -73,7 +80,7 @@ function UpgradeDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const currency = selectedCurrency ?? account?.suggestedCurrency ?? "USD";
-  const isPro = account?.signedIn && account.plan === "pro";
+  const hasSubscription = canManageSubscription(account);
   const insufficient = reason === "insufficient_credits";
   const checkoutSignIn = needsSignIn || reason === "checkout_sign_in";
   const signIn = checkoutSignIn || reason === "auth_required" || reason === "sign_in";
@@ -116,14 +123,14 @@ function UpgradeDialog({
         const current = account ?? (await refetch({ throwOnError: true })).data;
         if (!current?.signedIn) {
           setNeedsSignIn(true);
-        } else if (current.plan === "pro") {
+        } else if (canManageSubscription(current)) {
           const portal = await openPortal();
           window.location.assign(portal.url);
         } else {
           launchCheckout(await startCheckout({ plan: "pro", interval, currency }));
         }
       },
-      isPro ? t("Não foi possível abrir o portal da assinatura.") : t("Não foi possível iniciar o checkout."),
+      hasSubscription ? t("Não foi possível abrir o portal da assinatura.") : t("Não foi possível iniciar o checkout."),
     );
   }
 
@@ -197,9 +204,9 @@ function UpgradeDialog({
                   <SparklesIcon className="size-4 text-primary" aria-hidden="true" />
                   Anki Studio Pro
                 </h3>
-                <Badge>{isPro ? t("Plano atual") : t("Preço de fundador")}</Badge>
+                <Badge>{hasSubscription ? t("Plano atual") : t("Preço de fundador")}</Badge>
               </div>
-              {!isPro && (
+              {!hasSubscription && (
                 <>
                   <PriceOptions
                     currency={currency}
@@ -217,7 +224,7 @@ function UpgradeDialog({
               </p>
               <Button disabled={busy || isPending} onClick={() => void handleProAction()}>
                 {busy && <Loader2Icon className="animate-spin" aria-hidden="true" />}
-                {isPro ? t("Gerenciar assinatura") : t("Assinar o Pro")}
+                {hasSubscription ? t("Gerenciar assinatura") : t("Assinar o Pro")}
               </Button>
             </div>
           </div>

@@ -101,6 +101,21 @@ describe("Cartões de planos", () => {
     );
   });
 
+  it("oferece o portal quando a assinatura está pausada", async () => {
+    const paused: AccountStatus = {
+      ...freeAccount,
+      subscription: subscriber.subscription && { ...subscriber.subscription, status: "paused" },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async () => Response.json(paused)),
+    );
+    renderBilling(<PlanCards />);
+
+    expect(await screen.findByRole("button", { name: "Manage subscription" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Get Pro" })).toBeNull();
+  });
+
   it("preserva as escolhas no link de retorno e pede login antes de iniciar checkout", async () => {
     const fetchMock = vi.fn(async (path: string) => Response.json(path === "/api/account" ? guest : { status: true }));
     vi.stubGlobal("fetch", fetchMock);

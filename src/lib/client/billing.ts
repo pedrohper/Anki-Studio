@@ -65,6 +65,11 @@ export async function fetchAccount(signal?: AbortSignal): Promise<AccountStatus>
   return accountStatusSchema.parse(await response.json());
 }
 
+/** Assinaturas pausadas também são retomadas pelo portal. */
+export function canManageSubscription(account: AccountStatus | undefined): boolean {
+  return Boolean(account?.signedIn && (account.plan === "pro" || account.subscription?.status === "paused"));
+}
+
 /** Cria uma transação de checkout do plano Pro na Paddle. */
 export async function startCheckout(req: CheckoutRequest): Promise<CheckoutResponse> {
   const payload = checkoutRequestSchema.parse(req);

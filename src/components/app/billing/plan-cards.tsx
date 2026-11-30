@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader } from "@/co
 import { useAccount } from "@/hooks/use-account";
 import { type BillingInterval, type Currency, PLANS } from "@/lib/billing/plans";
 import { ApiRequestError } from "@/lib/client/api";
-import { launchCheckout, openPortal, startCheckout } from "@/lib/client/billing";
+import { canManageSubscription, launchCheckout, openPortal, startCheckout } from "@/lib/client/billing";
 import { toast } from "@/lib/client/toast";
 import { cn } from "@/lib/utils";
 import { formatPrice } from "./format";
@@ -42,7 +42,7 @@ export function PlanCards({
   const [busy, setBusy] = useState(false);
   const hosted = account?.hosted ?? initialHosted;
   const currency = selectedCurrency ?? (account?.hosted ? account.suggestedCurrency : suggestedCurrency);
-  const isPro = account?.signedIn && account.plan === "pro";
+  const hasSubscription = canManageSubscription(account);
 
   function requestSignIn() {
     const callbackURL = checkoutReturnPath ? new URL(checkoutReturnPath, window.location.origin) : undefined;
@@ -58,7 +58,7 @@ export function PlanCards({
       if (!current?.hosted) return;
       if (!current.signedIn) {
         requestSignIn();
-      } else if (current.plan === "pro") {
+      } else if (canManageSubscription(current)) {
         const portal = await openPortal();
         window.location.assign(portal.url);
       } else {
@@ -69,7 +69,9 @@ export function PlanCards({
         requestSignIn();
       } else {
         toast.error(
-          isPro ? t("Não foi possível abrir o portal da assinatura.") : t("Não foi possível iniciar o checkout."),
+          hasSubscription
+            ? t("Não foi possível abrir o portal da assinatura.")
+            : t("Não foi possível iniciar o checkout."),
         );
       }
     } finally {
@@ -161,7 +163,7 @@ export function PlanCards({
             <CardFooter>
               <Button size="lg" className="w-full" disabled={busy || isPending} onClick={() => void handleProAction()}>
                 {busy && <Loader2Icon className="animate-spin" aria-hidden="true" />}
-                {isPro ? t("Gerenciar assinatura") : t("Assinar o Pro")}
+                {hasSubscription ? t("Gerenciar assinatura") : t("Assinar o Pro")}
               </Button>
             </CardFooter>
           </Card>
