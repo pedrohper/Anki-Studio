@@ -15,6 +15,9 @@ import {
 } from "@/lib/schemas/billing";
 import { ApiRequestError } from "./api";
 
+// Mesmo caminho do ACCOUNT_AUTH_BASE_PATH no backend do modo hosted.
+const ACCOUNT_AUTH_BASE_PATH = "/api/account/auth";
+
 declare global {
   interface Window {
     Paddle?: {
@@ -100,9 +103,9 @@ function defaultCallbackUrl(): string {
   return typeof window === "undefined" ? "/" : window.location.href;
 }
 
-/** Inicia login com Google via Better Auth (`/api/auth/[...all]`). */
+/** Inicia login com Google via Better Auth. */
 export async function signInWithGoogle(callbackURL = defaultCallbackUrl()): Promise<void> {
-  const response = await billingFetch("/api/auth/sign-in/social", {
+  const response = await billingFetch(`${ACCOUNT_AUTH_BASE_PATH}/sign-in/social`, {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({ provider: "google", callbackURL, disableRedirect: true }),
@@ -114,7 +117,7 @@ export async function signInWithGoogle(callbackURL = defaultCallbackUrl()): Prom
 
 /** Envia um link mágico de login para o e-mail informado via Better Auth. */
 export async function sendMagicLink(email: string, callbackURL = defaultCallbackUrl()): Promise<void> {
-  const response = await billingFetch("/api/auth/sign-in/magic-link", {
+  const response = await billingFetch(`${ACCOUNT_AUTH_BASE_PATH}/sign-in/magic-link`, {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({ email: email.trim(), callbackURL }),
@@ -124,7 +127,7 @@ export async function sendMagicLink(email: string, callbackURL = defaultCallback
 
 /** Encerra a sessão do usuário hospedado via Better Auth. */
 export async function signOutAccount(): Promise<void> {
-  const response = await billingFetch("/api/auth/sign-out", {
+  const response = await billingFetch(`${ACCOUNT_AUTH_BASE_PATH}/sign-out`, {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({}),

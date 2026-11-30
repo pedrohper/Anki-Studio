@@ -120,7 +120,7 @@ describe("Cartões de planos", () => {
 
     await within(dialog).findByRole("status");
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/auth/sign-in/magic-link",
+      "/api/account/auth/sign-in/magic-link",
       expect.objectContaining({
         method: "POST",
         body: JSON.stringify({
@@ -162,7 +162,7 @@ describe("Menu da conta", () => {
   it("mostra o e-mail, o plano e os créditos de um assinante e atualiza a sessão ao sair", async () => {
     let account = subscriber;
     const fetchMock = vi.fn(async (path: string) => {
-      if (path === "/api/auth/sign-out") account = guest;
+      if (path === "/api/account/auth/sign-out") account = guest;
       return Response.json(account);
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -177,7 +177,7 @@ describe("Menu da conta", () => {
     fireEvent.click(menu.getByRole("menuitem", { name: "Sign out" }));
 
     expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledWith("/api/auth/sign-out", expect.objectContaining({ method: "POST" }));
+    expect(fetchMock).toHaveBeenCalledWith("/api/account/auth/sign-out", expect.objectContaining({ method: "POST" }));
   });
 });
 
