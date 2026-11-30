@@ -5,7 +5,7 @@ import { POST as portal } from "@/app/api/billing/portal/route";
 import { POST as webhook } from "@/app/api/billing/webhook/route";
 import { POST as generate } from "@/app/api/generate/route";
 import { POST as review } from "@/app/api/review/route";
-import { deadlineError } from "@/lib/server/deadline";
+import { deadlineError, deadlineSignal } from "@/lib/server/deadline";
 import { resetEnvCache } from "@/lib/server/env";
 import { createMemoryBillingRepository } from "@/lib/server/hosted/memory-repository";
 import { signPaddlePayload, WEBHOOK_TOLERANCE_SECONDS } from "@/lib/server/hosted/paddle";
@@ -32,6 +32,7 @@ let createTransaction: ReturnType<typeof vi.fn<HostedServices["paddle"]["createT
 
 beforeEach(() => {
   vi.stubEnv("ANKI_STUDIO_MODE", "hosted");
+  vi.stubEnv("VERCEL", undefined);
   resetEnvCache();
   resetRateLimit();
   now = new Date("2026-11-30T12:00:00Z");
@@ -243,6 +244,10 @@ describe("acesso à IA e aos handlers", () => {
     await repo.addSpend(now.toISOString().slice(0, 10), 1_000_000);
     expect((await generate(post("/api/generate", input))).status).toBe(503);
     getSessionUser.mockClear();
+    vi.mocked(completeJson).mockImplementationOnce(async ({ schema }) => {
+      expect(deadlineSignal()).toBeUndefined();
+      return schema.parse({ cards: [] });
+    });
     expect((await generate(post("/api/generate", input, { "x-llm-key": "visitor-key" }))).status).toBe(200);
     expect(getSessionUser).not.toHaveBeenCalled();
     expect(vi.mocked(completeJson).mock.lastCall?.[0].llm.apiKey).toBe("visitor-key");
