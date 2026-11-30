@@ -2,9 +2,10 @@
 
 > 🇧🇷 Português: [IMPLANTACAO.md](IMPLANTACAO.md)
 
-Anki Studio supports two deployment profiles controlled by `ANKI_STUDIO_MODE`:
+Anki Studio supports three deployment profiles controlled by `ANKI_STUDIO_MODE`:
 
 - **`public` (default):** Open website, bring-your-own-key (BYOK) in the browser, study data stored in IndexedDB. Best for trying the app locally or hosting a public instance (e.g. Vercel).
+- **`hosted`** adds sign-in, Pro subscriptions, and AI credits to the public deployment. Study data stays in the browser and AnkiConnect runs from the browser.
 - **`private`:** Single-user homelab or personal PC deployment, locked behind a host-provisioned PIN, with shared on-disk storage (`data/estudio/*.json`), optional server-side AI keys, Ollama, local AnkiConnect proxy, and Web Push reminders.
 
 ---
@@ -43,6 +44,31 @@ A ready-to-use PM2 configuration is included in `ecosystem.config.cjs` (runs `ne
 pnpm build
 pm2 start ecosystem.config.cjs
 ```
+
+---
+
+## Hosted mode (Pro)
+
+Set `ANKI_STUDIO_MODE=hosted` and fill in the Hosted section of `.env.example` in `.env.local` or in your deployment environment. Configure these services and limits.
+
+- PostgreSQL (`DATABASE_URL`), with Neon supported in production. Run migrations from a release job before serving traffic. If you use a pooled Neon endpoint at runtime, pass a direct connection string as `DATABASE_URL` to the migration process.
+- `BETTER_AUTH_URL` set to the canonical site origin and `BETTER_AUTH_SECRET` set to a random secret of at least 32 characters. Register `<BETTER_AUTH_URL>/api/account/auth/callback/google` with Google and set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Configure a verified Resend sender with `EMAIL_FROM` and `RESEND_API_KEY`. In development you can leave both Google credentials blank, and omit the Resend key to read magic links from the local server console.
+- A Paddle Billing account with `PADDLE_ENV` set to `sandbox` or `production`. Set `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, and the four distinct price IDs `PADDLE_PRICE_PRO_MONTH_USD`, `PADDLE_PRICE_PRO_YEAR_USD`, `PADDLE_PRICE_PRO_MONTH_BRL`, and `PADDLE_PRICE_PRO_YEAR_BRL`. Create recurring prices matching [the app's plan catalog](../src/lib/billing/plans.ts), without a Paddle trial or automatic currency conversion for these checkouts. Set a default payment page that initializes Paddle.js for the same environment. The client-side Paddle token belongs in the checkout UI.
+- A server key for every provider listed in `HOSTED_MODELS`. The default uses `DEEPSEEK_API_KEY` and `DEEPSEEK_MODEL`. To offer additional models, use comma-separated `provider/model` entries and configure their corresponding keys. Use `HOSTED_PREMIUM_MODELS` for models that cost two credits per material.
+- `HOSTED_DAILY_SPEND_LIMIT_USD` for the estimated spend breaker. The per-account limits default to 10 calls per UTC minute and 150 per UTC day. Override them with `HOSTED_USER_PER_MINUTE` and `HOSTED_USER_PER_DAY`.
+
+Apply the migration before starting the dev server.
+
+```bash
+node --env-file=.env.local node_modules/prisma/build/index.js migrate deploy
+pnpm dev
+```
+
+Create a Paddle notification destination pointing to `<public HTTPS origin>/api/billing/webhook`. To receive sandbox webhooks locally, forward HTTPS traffic to the dev server with a tunnel and use its origin for `BETTER_AUTH_URL` and checkout. Subscribe to `transaction.completed`, `transaction.canceled`, `subscription.created`, `subscription.updated`, `subscription.canceled`, `subscription.past_due`, `subscription.activated`, `subscription.trialing`, `subscription.paused`, and `subscription.resumed`. Copy the destination's signing secret. The [Paddle Sandbox guide](https://developer.paddle.com/sdks/sandbox/) and [default payment link setup](https://developer.paddle.com/build/transactions/default-payment-link/) cover the dashboard setup.
+
+Sign in with a verified email and check that `GET /api/account` shows 30 trial credits. Start Pro checkout and use a [Paddle sandbox test card](https://developer.paddle.com/build/checkout/build-overlay-checkout/#take-a-test-payment). After webhook delivery, refresh the account and verify a 120-credit Pro grant. Replay the completed payment in the Paddle dashboard, then open the customer portal and schedule cancellation. Verify that replay leaves the balance alone and that the account reports the scheduled cancellation. For API-only checkout testing, call `POST /api/billing/checkout` from the signed-in site origin with `{"plan":"pro","interval":"month","currency":"USD"}`, then open the returned transaction with Paddle.js.
+
+Pro credits expire each month, including on yearly subscriptions. Yearly allowances refresh on the first account request or hosted AI call in each paid month. The spend breaker counts reported token usage and may exceed its threshold by the cost of in-flight calls. Set separate provider budget limits or use prepaid balances where available. BYOK stays available when hosted credits pause. Account and billing endpoints return 503 if required settings are absent and log the variable names.
 
 ---
 
