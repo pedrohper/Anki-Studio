@@ -6,10 +6,14 @@ import { isIP } from "node:net";
  *
  * Variáveis (todas definidas pelo operador no host):
  *
- * - ANKI_STUDIO_MODE=public (padrão) | private
+ * - ANKI_STUDIO_MODE=public (padrão) | private | hosted
  *   public: site aberto, só BYOK (chave no navegador) e dados no IndexedDB.
  *     Ignora chaves do servidor, Ollama, proxy do Anki e dados compartilhados;
  *     admin/acesso/anki/rede/lembrete/store respondem 404.
+ *   hosted: tudo do public (BYOK continua igual) MAIS contas, créditos e o
+ *     plano Pro: quem entrou e tem créditos usa a IA com as chaves do servidor
+ *     (ver src/lib/server/hosted/). Sem as variáveis do hosted, as rotas de
+ *     conta/cobrança respondem 503 e o resto do site segue como o public.
  *   private: o app do PC de casa, protegido por PIN provisionado no host
  *     (node scripts/configurar-pin.mjs). Qualquer outro valor fecha o acesso (503).
  *
@@ -34,17 +38,21 @@ import { isIP } from "node:net";
  *   Caminho absoluto do cloudflared instalado pelo operador (opcional).
  */
 
-export type DeploymentMode = "public" | "private" | "invalid";
+export type DeploymentMode = "public" | "private" | "hosted" | "invalid";
 
 export function deploymentMode(env: NodeJS.ProcessEnv = process.env): DeploymentMode {
   const raw = env.ANKI_STUDIO_MODE?.trim().toLowerCase();
   if (!raw || raw === "public") return "public";
   if (raw === "private") return "private";
+  if (raw === "hosted") return "hosted";
   return "invalid";
 }
 
 export const isPrivateMode = (env: NodeJS.ProcessEnv = process.env) => deploymentMode(env) === "private";
 export const isPublicMode = (env: NodeJS.ProcessEnv = process.env) => deploymentMode(env) === "public";
+export const isHostedMode = (env: NodeJS.ProcessEnv = process.env) => deploymentMode(env) === "hosted";
+/** Site aberto ao público (public ou hosted): dados no navegador e BYOK. */
+export const isOpenSiteMode = (env: NodeJS.ProcessEnv = process.env) => isPublicMode(env) || isHostedMode(env);
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
@@ -142,14 +150,16 @@ export function isAllowedOrigin(request: Request, env: NodeJS.ProcessEnv = proce
 }
 
 export type DeploymentHealth =
-  | { ok: true; mode: "public" | "private" }
+  | { ok: true; mode: "public" | "private" | "hosted" }
   | { ok: false; mode: DeploymentMode; reason: "invalid_mode" | "origin_missing" | "origin_invalid" };
 
 /** Configuração do servidor está coerente para atender? (não olha o PIN). */
 export function deploymentHealth(env: NodeJS.ProcessEnv = process.env): DeploymentHealth {
   const mode = deploymentMode(env);
   if (mode === "invalid") return { ok: false, mode, reason: "invalid_mode" };
-  if (mode === "public") return { ok: true, mode };
+  // hosted: as variáveis próprias são conferidas nas rotas de conta/cobrança
+  // (503 lá), para o site de estudo com BYOK nunca cair por causa delas.
+  if (mode === "public" || mode === "hosted") return { ok: true, mode };
   const origin = canonicalOriginConfig(env);
   if (!origin.ok) return { ok: false, mode, reason: origin.reason === "missing" ? "origin_missing" : "origin_invalid" };
   return { ok: true, mode };

@@ -23,6 +23,11 @@ export function recordUsage(record: UsageRecord) {
   storage.getStore()?.push(record);
 }
 
+/** Cópia do que a requisição atual já gastou (o modo hosted soma no disjuntor diário). */
+export function currentUsage(): UsageRecord[] {
+  return [...(storage.getStore() ?? [])];
+}
+
 /** Envolve uma rota de IA: tudo o que ela gastar vai no header da resposta. */
 export function withUsage(handler: (request: Request) => Promise<Response>) {
   return (request: Request) =>

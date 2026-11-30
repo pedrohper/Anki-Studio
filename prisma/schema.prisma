@@ -1,0 +1,176 @@
+// Banco do modo hosted (plano Pro): contas (Better Auth), assinaturas (Paddle)
+// e o razão de créditos. Os modos public e private não usam banco.
+//
+// Gerar o cliente: pnpm prisma generate (roda sozinho no postinstall).
+// Nova migração: pnpm prisma migrate dev --name <nome> (precisa de DATABASE_URL).
+
+generator client {
+  provider = "prisma-client"
+  output   = "./generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Better Auth (formato do adaptador Prisma) ----------
+
+model User {
+  id            String         @id
+  name          String
+  email         String         @unique
+  emailVerified Boolean        @default(false)
+  image         String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  subscriptions Subscription[]
+  ledger        CreditLedger[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// ---------- Cobrança (Paddle) ----------
+
+enum SubscriptionStatus {
+  active
+  trialing
+  past_due
+  canceled
+  paused
+}
+
+enum BillingInterval {
+  month
+  year
+}
+
+enum Currency {
+  USD
+  BRL
+}
+
+/// Espelho da assinatura na Paddle, mantido pelos webhooks.
+model Subscription {
+  id                   String             @id @default(cuid())
+  userId               String
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  paddleSubscriptionId String             @unique
+  paddleCustomerId     String
+  paddlePriceId        String?
+  status               SubscriptionStatus
+  interval             BillingInterval
+  currency             Currency
+  currentPeriodStart   DateTime?
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean            @default(false)
+  /// occurred_at do último evento aplicado: evento mais antigo que chega depois é ignorado.
+  lastEventAt          DateTime
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@index([userId])
+  @@map("subscription")
+}
+
+enum LedgerKind {
+  /// Créditos que entram (teste grátis ou mensalidade).
+  grant
+  /// Reserva antes de chamar a IA (valor negativo).
+  reserve
+  /// Fechamento da reserva quando a IA respondeu (valor 0 com preço fixo por ação).
+  settle
+  /// Devolução da reserva quando a chamada falhou (valor positivo).
+  refund
+  /// Sobra da mensalidade anterior que não acumula (valor negativo).
+  expire
+}
+
+/// Razão de créditos: só recebe inserções (um gatilho no banco recusa UPDATE).
+/// Saldo = soma de amount.
+model CreditLedger {
+  id             String     @id @default(cuid())
+  userId         String
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind           LedgerKind
+  amount         Int
+  /// generate, generatePremium, weakSpots, review, trial, subscription, expire…
+  reason         String
+  /// Id da chamada de IA que agrupa reserve/settle/refund.
+  requestId      String?
+  /// Chave única de idempotência (ex.: reserve:<requestId>, grant:<assinatura>:<início do mês>).
+  idempotencyKey String     @unique
+  createdAt      DateTime   @default(now())
+
+  @@index([userId, createdAt])
+  @@index([requestId])
+  @@map("credit_ledger")
+}
+
+/// Webhooks da Paddle já aplicados (idempotência por event_id).
+model ProcessedWebhook {
+  eventId     String   @id
+  eventType   String
+  processedAt DateTime @default(now())
+
+  @@map("processed_webhook")
+}
+
+/// Gasto estimado com as chaves do servidor por dia (UTC), para o disjuntor diário.
+model HostedSpend {
+  /// AAAA-MM-DD em UTC.
+  day       String   @id
+  /// Milionésimos de dólar.
+  microUsd  BigInt   @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@map("hosted_spend")
+}

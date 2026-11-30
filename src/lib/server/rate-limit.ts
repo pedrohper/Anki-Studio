@@ -1,6 +1,6 @@
 import "server-only";
 import { isIP } from "node:net";
-import { isPublicMode, trustedClientId } from "./deployment";
+import { isOpenSiteMode, trustedClientId } from "./deployment";
 import { ApiError } from "./errors";
 
 /**
@@ -44,13 +44,13 @@ export function ipv6Prefix64(ip: string): string {
 }
 
 /**
- * Chave do cliente no limite por cliente. No modo public (site aberto) o IPv6
- * é agrupado por /64; no private a chave segue sendo o IP exato, como antes.
+ * Chave do cliente no limite por cliente. No site aberto (public ou hosted) o
+ * IPv6 é agrupado por /64; no private a chave segue sendo o IP exato, como antes.
  */
 export function rateLimitClientKey(request: Request): string | null {
   const ip = trustedClientId(request);
   if (!ip) return null;
-  return isPublicMode() ? ipv6Prefix64(ip) : ip;
+  return isOpenSiteMode() ? ipv6Prefix64(ip) : ip;
 }
 
 function prune(now: number, windowMs: number) {
@@ -116,6 +116,37 @@ export function enforceRateLimit(category: string, request: Request, rule: RateL
   const wait = Math.max(...keys.map(([key, limit]) => retryAfter(key, limit, windowMs, now)));
   if (wait > 0) throw tooMany(wait);
   for (const [key, limit] of keys) record(key, limit, windowMs, now);
+}
+
+export interface KeyedLimit {
+  key: string;
+  limit: number;
+  windowMs: number;
+}
+
+/**
+ * Limites com chave própria (ex.: por conta no modo hosted, por minuto e por
+ * dia). Confere todos antes de contar, como enforceRateLimit, e depois consulta
+ * o armazenamento durável, se houver.
+ */
+export async function enforceKeyedLimits(limits: KeyedLimit[], now = Date.now()): Promise<void> {
+  const wait = Math.max(0, ...limits.map(({ key, limit, windowMs }) => retryAfter(key, limit, windowMs, now)));
+  if (wait > 0) throw tooMany(wait);
+  for (const { key, limit, windowMs } of limits) record(key, limit, windowMs, now);
+  const store = durableStore;
+  if (!store) return;
+  let results: RateLimitHit[];
+  try {
+    results = await Promise.all(limits.map(({ key, limit, windowMs }) => store.hit(key, limit, windowMs)));
+  } catch (error) {
+    console.warn(
+      "[rate-limit] armazenamento durável indisponível:",
+      error instanceof Error ? error.name : typeof error,
+    );
+    return;
+  }
+  const blocked = results.filter((result) => !result.allowed);
+  if (blocked.length) throw tooMany(Math.max(1, ...blocked.map((result) => Math.ceil(result.retryAfterSeconds))));
 }
 
 // ---------- armazenamento durável (opcional) ----------

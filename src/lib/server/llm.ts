@@ -68,6 +68,25 @@ export function resolveLlm(request: Request, ref: ModelRef | undefined): Resolve
   return { provider, model, baseURL: baseUrlFor(provider), apiKey, locale: requestLocale(request) };
 }
 
+/** A requisição trouxe a chave do próprio visitante (BYOK)? */
+export function hasVisitorKey(request: Request): boolean {
+  return Boolean(request.headers.get(API_KEY_HEADER)?.trim() || request.headers.get(LEGACY_KEY_HEADER)?.trim());
+}
+
+/**
+ * Monta a chamada com uma chave do servidor já escolhida (modo hosted, depois
+ * de conferir sessão e créditos). O modelo vem da lista permitida do hosted.
+ */
+export function resolveServerLlm(request: Request, provider: ProviderId, model: string, apiKey: string): ResolvedLlm {
+  return {
+    provider,
+    model: model.trim() || defaultModelFor(provider),
+    baseURL: baseUrlFor(provider),
+    apiKey,
+    locale: requestLocale(request),
+  };
+}
+
 /** Mantido para rotas que só precisam da chave (DeepSeek). */
 export function resolveApiKey(request: Request): string {
   return resolveLlm(request, { provider: "deepseek", model: "" }).apiKey;
