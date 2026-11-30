@@ -1,9 +1,18 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { CopyIcon, FileDownIcon, MoreHorizontalIcon, PencilIcon, ScrollTextIcon, Trash2Icon } from "lucide-react";
+import {
+  CopyIcon,
+  EyeIcon,
+  FileDownIcon,
+  MoreHorizontalIcon,
+  PencilIcon,
+  ScrollTextIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useT } from "@/components/app/common/i18n-provider";
+import { useLocale, useT } from "@/components/app/common/i18n-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,6 +29,7 @@ import {
   useContexts,
   useDeleteTab,
   useEffectiveModels,
+  useHasAiAccess,
   useProviderAccess,
   useSaveTab,
 } from "@/hooks/use-studio";
@@ -28,7 +38,7 @@ import { api } from "@/lib/client/api";
 import { exportTab } from "@/lib/client/backup";
 import * as db from "@/lib/client/db";
 import { downloadJson, slugify } from "@/lib/client/files";
-import { getSettings } from "@/lib/client/settings";
+import { getSettings, useSettings } from "@/lib/client/settings";
 import { toast } from "@/lib/client/toast";
 import { describeModel, PROVIDERS } from "@/lib/llm/providers";
 import { applyReviewResponse, createReview, type ReviewState } from "@/lib/review";
@@ -36,12 +46,14 @@ import { CARD_TYPE_LABELS, FEATURE_LABELS, type Tab, type TabFeatures } from "@/
 import { findRelevantContext, fingerprint } from "@/lib/shared/context-search";
 import { belongsTo } from "@/lib/shared/decks";
 import { createId, nowIso } from "@/lib/shared/id";
+import { buildSampleReview, sampleContent, sampleKindFor } from "@/lib/shared/sample-plan";
 import { generationMaterialError } from "@/lib/shared/text";
 import { duplicateTab } from "@/lib/tab-utils";
 import { cn } from "@/lib/utils";
 import { type GenerationDraft, MaterialInput } from "../cards/material-input";
 import { PlanReview } from "../cards/plan-review";
 import { ReviewDraftControls } from "../cards/review-draft-controls";
+import { InlineKeyCard } from "../llm/key-quickstart";
 import { PromptDialog } from "./prompt-dialog";
 import { RefineBanner } from "./refine-banner";
 import { TabEditorDialog } from "./tab-editor-dialog";
@@ -74,6 +86,9 @@ export function TabWorkspace({
   onTabCreated,
   autoDraft,
   onAutoDraftStatus,
+  showSample = false,
+  onDismissSample,
+  onOpenSettings,
 }: {
   tab: Tab;
   draftSnapshot: TabDraftSnapshot;
@@ -88,8 +103,26 @@ export function TabWorkspace({
   /** Material enviado de outra tela (Início ou Pontos fracos) para gerar assim que a aba abrir. */
   autoDraft?: AutoDraft;
   onAutoDraftStatus: (draft: GenerationDraft, status: AutoDraft["status"] | "done") => void;
+  /** Abre com a revisão de exemplo (estática), para explorar antes de configurar a IA. */
+  showSample?: boolean;
+  onDismissSample?: () => void;
+  onOpenSettings?: () => void;
 }) {
   const t = useT();
+  const locale = useLocale();
+  const { hadAiKey } = useSettings();
+  const hasAi = useHasAiAccess(tab);
+  const sampleKind = sampleKindFor(tab);
+  /** Revisão de exemplo: vive só na memória desta tela, não vira rascunho nem vai para o Anki. */
+  const [sampleReview, setSampleReview] = useState<ReviewState | null>(() =>
+    showSample ? buildSampleReview(locale, sampleKind, tab.deckName) : null,
+  );
+  useEffect(() => {
+    if (!showSample) setSampleReview(null);
+  }, [showSample]);
+  /** Material que a pessoa mandou gerar sem ter chave: espera a chave e gera em seguida. */
+  const [waitingKey, setWaitingKey] = useState<GenerationDraft | null>(null);
+  const materialSection = useRef<HTMLFieldSetElement>(null);
   const { review, recoverableDraft, loadState, syncStatus, hasPendingHistory, generationBlocked, hasUnsentReview } =
     draftSnapshot;
   /** Gerar de novo substitui a revisão aberta: com cards ainda não enviados, pede confirmação. */
@@ -191,6 +224,7 @@ export function TabWorkspace({
       });
       onReviewChange((previous) => ({ ...created, pendingDeliveries: previous?.pendingDeliveries ?? [] }));
       if (automatic) onAutoDraftStatus(draft, "done");
+      onDismissSample?.();
       if (reviewer && created.items.length > 0) runReview.mutate(created);
       toast.success(t("{n} cards prontos para revisar.", { n: plan.cards.length }));
       if (draft.mode === "material" && getSettings().saveContext && draft.material.length >= 80) {
@@ -237,6 +271,35 @@ export function TabWorkspace({
   }, [autoDraft, generationBlocked, generationPending, startGeneration, hasUnsentReview, onAutoDraftStatus]);
 
   const isGenerating = generationPending || autoDraft?.status === "running";
+
+  /** "Gerar" pela pessoa: sem chave de IA, pede a chave ali mesmo e gera assim que ela for validada. */
+  const requestGeneration = (draft: GenerationDraft) => {
+    if (generationBlocked || !confirmReplaceReview()) return;
+    if (!hasAi) {
+      setWaitingKey(draft);
+      requestAnimationFrame(() =>
+        document.getElementById("inline-key")?.scrollIntoView({ behavior: "smooth", block: "center" }),
+      );
+      return;
+    }
+    startGeneration({ draft });
+  };
+  const returningWithoutKey = !hasAi && hadAiKey;
+  const keyCard = (
+    <InlineKeyCard
+      provider={generator.provider}
+      returning={hadAiKey}
+      canSwitchProvider={!tab.llm?.generator}
+      onOpenSettings={onOpenSettings}
+      onCancel={waitingKey && !returningWithoutKey ? () => setWaitingKey(null) : undefined}
+      onValid={() => {
+        const draft = waitingKey;
+        setWaitingKey(null);
+        if (draft) startGeneration({ draft });
+      }}
+    />
+  );
+  const sampleInfo = sampleContent(locale, sampleKind);
 
   const subdecks = (anki?.decks ?? []).filter((deck) => deck !== tab.deckName && belongsTo(deck, tab.deckName));
   const activeFeatures = (Object.keys(tab.features) as Array<keyof TabFeatures>).filter((key) => tab.features[key]);
@@ -328,6 +391,8 @@ export function TabWorkspace({
 
       <RefineBanner tab={tab} />
 
+      {returningWithoutKey && <div id="inline-key">{keyCard}</div>}
+
       {!review && (
         <ReviewDraftControls
           review={review}
@@ -380,21 +445,50 @@ export function TabWorkspace({
       )}
 
       <fieldset
+        ref={materialSection}
         disabled={generationBlocked}
         aria-busy={loadState.status === "loading" || undefined}
         className={cn("m-0 min-w-0 border-0 p-0", generationBlocked && "opacity-60")}
         data-testid="generation-gate"
       >
-        <MaterialInput
-          key={tab.id}
-          tab={tab}
-          isGenerating={isGenerating}
-          onGenerate={(draft) => {
-            if (generationBlocked || !confirmReplaceReview()) return;
-            startGeneration({ draft });
-          }}
-        />
+        <MaterialInput key={tab.id} tab={tab} isGenerating={isGenerating} onGenerate={requestGeneration} />
       </fieldset>
+
+      {waitingKey && !returningWithoutKey && <div id="inline-key">{keyCard}</div>}
+
+      {!review && sampleReview && (
+        <section className="grid gap-3" data-testid="sample-review" aria-label={t("Exemplo de revisão")}>
+          <div className="flex flex-wrap items-start gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4 text-sm">
+            <EyeIcon className="mt-0.5 size-5 shrink-0 text-primary" />
+            <div className="grid min-w-0 flex-1 gap-1">
+              <p className="font-medium">{t("Exemplo pronto: explore à vontade")}</p>
+              <p className="text-muted-foreground">
+                {t(
+                  "Estes cards vieram de um material de exemplo e já passaram por um revisor. Aplique uma correção, desmarque um card ou edite. Nada é enviado e não precisa de chave.",
+                )}
+              </p>
+              <details className="mt-1">
+                <summary className="cursor-pointer text-primary">{t("Ver o material de exemplo")}</summary>
+                <p className="mt-2 rounded-lg border bg-background p-3 text-foreground">{sampleInfo.material}</p>
+              </details>
+            </div>
+            <Button variant="ghost" size="icon-sm" aria-label={t("Fechar exemplo")} onClick={() => onDismissSample?.()}>
+              <XIcon />
+            </Button>
+          </div>
+          <PlanReview
+            tab={tab}
+            review={sampleReview}
+            onChange={(updater) => setSampleReview((current) => (current ? updater(current) : current))}
+            sample={{
+              onUseOwnMaterial: () => {
+                materialSection.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                materialSection.current?.querySelector<HTMLElement>("textarea, input")?.focus({ preventScroll: true });
+              },
+            }}
+          />
+        </section>
+      )}
 
       {review && (
         <section id="review" className="grid gap-3 scroll-mt-20">

@@ -7,8 +7,9 @@ import {
   Loader2Icon,
   MousePointerClickIcon,
   RotateCcwIcon,
+  ShieldAlertIcon,
 } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useLocale, useT } from "@/components/app/common/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useAnkiStatus } from "@/hooks/use-studio";
@@ -104,16 +105,61 @@ function Target({ children, className }: { children: React.ReactNode; className?
   );
 }
 
-/** Confere o AnkiConnect a cada 3 s enquanto o tutorial estiver aberto. */
-function LiveCheck() {
+/**
+ * Aviso do Chrome (142+): um site da internet pedindo para falar com o
+ * `localhost` dispara a permissão "acessar dispositivos da rede local". Se a
+ * pessoa clicar em Bloquear sem saber o que é, toda tentativa seguinte falha
+ * em silêncio; por isso o aviso vem antes de o app começar a procurar o Anki.
+ */
+export function LocalNetworkCallout({ className }: { className?: string }) {
+  const t = useT();
+  return (
+    <p
+      className={cn("flex items-start gap-2 rounded-xl border border-sky-500/30 bg-sky-500/10 p-3 text-sm", className)}
+      data-testid="local-network-callout"
+    >
+      <ShieldAlertIcon className="mt-0.5 size-4 shrink-0 text-sky-700 dark:text-sky-300" />
+      <span>
+        {t("O navegador vai pedir permissão para acessar dispositivos da sua rede local. Clique em")}{" "}
+        <strong>{t("Permitir")}</strong>
+        {t(": é assim que o site fala com o Anki do seu computador.")}
+      </span>
+    </p>
+  );
+}
+
+/**
+ * Confere o AnkiConnect a cada 3 s, mas só depois de a pessoa dizer que
+ * terminou ("Já instalei, verificar agora"): antes disso, mostra o aviso da
+ * permissão de rede local.
+ */
+function LiveCheck({ showNetworkHint }: { showNetworkHint: boolean }) {
   const t = useT();
   const { data, refetch, isFetching } = useAnkiStatus();
   const connected = data?.connected ?? false;
+  const [checking, setChecking] = useState(false);
   useEffect(() => {
-    if (connected) return;
+    if (connected || !checking) return;
     const timer = setInterval(() => void refetch(), 3_000);
     return () => clearInterval(timer);
-  }, [connected, refetch]);
+  }, [connected, checking, refetch]);
+
+  if (!connected && !checking) {
+    return (
+      <div className="grid gap-3" data-testid="anki-live-check">
+        {showNetworkHint && <LocalNetworkCallout />}
+        <Button
+          className="justify-self-start"
+          onClick={() => {
+            setChecking(true);
+            void refetch();
+          }}
+        >
+          <CheckCircle2Icon /> {t("Já instalei, verificar agora")}
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <output
@@ -250,21 +296,8 @@ export function AnkiSetupGuide({
           <p className="text-xs">{t("Se aparecer um aviso perguntando se quer instalar, clique em Sim.")}</p>
         </Step>
 
-        <Step number={5} title={t("Feche e abra o Anki de novo")}>
-          <p className="flex items-start gap-2">
-            <RotateCcwIcon className="mt-0.5 size-4 shrink-0 text-primary" />
-            <span>
-              {t(
-                "O complemento só liga depois de reiniciar. Feche o Anki por completo (não é só minimizar) e abra de novo.",
-              )}{" "}
-              {t("Depois disso,")} <strong className="text-foreground">{t("deixe o Anki aberto")}</strong>{" "}
-              {t("enquanto usa o Anki Studio.")}
-            </span>
-          </p>
-        </Step>
-
         {mode !== "proxy" && (
-          <Step number={6} title={t("Libere este site no AnkiConnect")}>
+          <Step number={5} title={t("Libere este site no AnkiConnect")}>
             <p>
               {t(
                 "Como você está usando o site pela internet, o AnkiConnect precisa saber que pode confiar nele. No Anki:",
@@ -276,13 +309,25 @@ export function AnkiSetupGuide({
             </p>
             <CodeLine value={corsLine} copyLabel={t("Copiar configuração de CORS")} />
             <p className="text-xs">
-              {t("Salve, reinicie o Anki e, se o navegador pedir para acessar a rede local, aceite.")}
+              {t("Clique em Salvar. A mudança vale depois de reiniciar o Anki, que é o próximo passo.")}
             </p>
           </Step>
         )}
+        <Step number={mode === "proxy" ? 5 : 6} title={t("Feche e abra o Anki de novo")}>
+          <p className="flex items-start gap-2">
+            <RotateCcwIcon className="mt-0.5 size-4 shrink-0 text-primary" />
+            <span>
+              {t(
+                "O complemento só liga depois de reiniciar. Feche o Anki por completo (não é só minimizar) e abra de novo.",
+              )}{" "}
+              {t("Depois disso,")} <strong className="text-foreground">{t("deixe o Anki aberto")}</strong>{" "}
+              {t("enquanto usa o Anki Studio.")}
+            </span>
+          </p>
+        </Step>
       </ol>
 
-      {liveCheck && <LiveCheck />}
+      {liveCheck && <LiveCheck showNetworkHint={mode !== "proxy"} />}
 
       <details className="rounded-xl border p-4 text-sm">
         <summary className="flex cursor-pointer items-center gap-2 font-medium">

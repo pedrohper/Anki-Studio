@@ -26,12 +26,25 @@ import { StepWelcome } from "./step-welcome";
 
 type StepId = "welcome" | "key" | "anki" | "data" | "tab";
 
-const STEPS: Array<{ id: StepId; title: string; hint: string; icon: LucideIcon }> = [
+type Step = { id: StepId; title: string; hint: string; icon: LucideIcon };
+
+/** Guia completo, reaberto pelas Configurações. */
+const FULL_STEPS: Step[] = [
   { id: "welcome", title: "Boas-vindas", hint: "O que dá para fazer", icon: SparklesIcon },
   { id: "key", title: "Sua IA", hint: "Provedor, chave e revisor", icon: KeyRoundIcon },
   { id: "anki", title: "Conectar o Anki", hint: "Opcional", icon: LayersIcon },
   { id: "data", title: "Seus dados", hint: "Opcional", icon: DatabaseIcon },
   { id: "tab", title: "Primeira aba", hint: "Por onde começar", icon: LayoutGridIcon },
+];
+
+/**
+ * Primeiro acesso: valor antes de configuração. A pessoa escolhe uma aba e vê
+ * um exemplo de revisão pronto; a chave da IA só é pedida no primeiro "Gerar"
+ * e o Anki só no primeiro "Enviar ao Anki".
+ */
+const FIRST_RUN_STEPS: Step[] = [
+  { id: "welcome", title: "Boas-vindas", hint: "O que dá para fazer", icon: SparklesIcon },
+  { id: "tab", title: "Primeira aba", hint: "Com um exemplo pronto", icon: LayoutGridIcon },
 ];
 
 export interface OnboardingResult {
@@ -41,10 +54,17 @@ export interface OnboardingResult {
 /**
  * Configuração inicial em tela cheia. Toda etapa pode ser pulada; o que já
  * estiver resolvido (ex.: chave e proxy do Anki no .env, rodando local)
- * aparece marcado como pronto.
+ * aparece marcado como pronto. `full` mostra o guia completo (IA, Anki e dados).
  */
-export function Onboarding({ onFinish }: { onFinish: (result: OnboardingResult) => void }) {
+export function Onboarding({
+  onFinish,
+  full = false,
+}: {
+  onFinish: (result: OnboardingResult) => void;
+  full?: boolean;
+}) {
   const t = useT();
+  const STEPS = full ? FULL_STEPS : FIRST_RUN_STEPS;
   const [index, setIndex] = useState(0);
   const [visited, setVisited] = useState<Set<StepId>>(() => new Set(["welcome"]));
   const [tabChoice, setTabChoice] = useState<TabChoice>(null);
@@ -55,7 +75,7 @@ export function Onboarding({ onFinish }: { onFinish: (result: OnboardingResult) 
   const step = STEPS[index] ?? STEPS[0];
   const isLast = index === STEPS.length - 1;
   const ready: Record<StepId, boolean> = {
-    welcome: visited.has("key"),
+    welcome: visited.has(STEPS[1]?.id ?? "tab"),
     key: hasAi,
     anki: Boolean(anki?.connected),
     data: visited.has("tab"),
@@ -91,7 +111,9 @@ export function Onboarding({ onFinish }: { onFinish: (result: OnboardingResult) 
         ? t("Criar minha aba")
         : tabChoice === "import"
           ? t("Criar abas dos baralhos")
-          : t("Ir para o estúdio");
+          : tabChoice && !full
+            ? t("Ver o exemplo")
+            : t("Ir para o estúdio");
     if (step && !ready[step.id] && (step.id === "key" || step.id === "anki")) return t("Pular por enquanto");
     return t("Continuar");
   })();
@@ -172,11 +194,13 @@ export function Onboarding({ onFinish }: { onFinish: (result: OnboardingResult) 
             key={step?.id}
             className="mx-auto w-full max-w-2xl px-5 py-10 duration-300 animate-in fade-in slide-in-from-bottom-2 motion-reduce:animate-none sm:px-8 sm:py-14"
           >
-            {step?.id === "welcome" && <StepWelcome ref={heading} />}
+            {step?.id === "welcome" && <StepWelcome ref={heading} short={!full} />}
             {step?.id === "key" && <StepKey ref={heading} />}
             {step?.id === "anki" && <StepAnki ref={heading} />}
             {step?.id === "data" && <StepData ref={heading} />}
-            {step?.id === "tab" && <StepTab ref={heading} value={tabChoice} onChange={setTabChoice} />}
+            {step?.id === "tab" && (
+              <StepTab ref={heading} value={tabChoice} onChange={setTabChoice} withSample={!full} />
+            )}
           </div>
         </main>
 

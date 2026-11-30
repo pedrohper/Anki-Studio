@@ -1,9 +1,9 @@
 "use client";
 
 import {
+  HeartIcon,
   HistoryIcon,
   HomeIcon,
-  KeyRoundIcon,
   LayersIcon,
   PlusIcon,
   SettingsIcon,
@@ -12,16 +12,17 @@ import {
   UploadIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useT } from "@/components/app/common/i18n-provider";
+import { useLocale, useT } from "@/components/app/common/i18n-provider";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useReviewDrafts } from "@/hooks/use-review-drafts";
 import { useEffectiveModels, useHasAiAccess, useSaveTab, useTabs } from "@/hooks/use-studio";
 import { tabFromExport } from "@/lib/client/backup";
 import { updateSettings, useIsClient, useSettings } from "@/lib/client/settings";
 import { toast } from "@/lib/client/toast";
-import { PROVIDERS } from "@/lib/llm/providers";
+import { createTemplateTab } from "@/lib/default-tabs";
 import type { Tab } from "@/lib/schemas/tab";
 import { SITE_LINKS } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -29,11 +30,13 @@ import { AnkiConnectDialog } from "./anki/anki-connect-dialog";
 import { AnkiStatus } from "./anki/anki-status";
 import { DeckImportDialog } from "./anki/deck-import-dialog";
 import type { GenerationDraft } from "./cards/material-input";
+import { CopyButton } from "./common/copy-button";
 import { Logo } from "./common/logo";
 import { ThemeToggle } from "./common/theme-toggle";
 import { AchievementsView } from "./game/achievements-view";
 import { GameWatcher } from "./game/game-watcher";
 import { HomeView } from "./home/home-view";
+import { InlineKeyCard } from "./llm/key-quickstart";
 import { Onboarding, type OnboardingResult } from "./onboarding/onboarding";
 import { SettingsDialog } from "./settings/settings-dialog";
 import { HistorySheet } from "./tabs/history-sheet";
@@ -46,6 +49,10 @@ const ACTIVE_TAB_KEY = "anki-studio:active-tab";
 const HOME = "home";
 const WEAK = "weak";
 const ACHIEVEMENTS = "achievements";
+
+/** Links de apoio ao projeto no rodapé. O Pix só aparece com a chave configurada no build. */
+const SPONSORS_URL = "https://github.com/sponsors/pedrohper";
+const PIX_KEY = process.env.NEXT_PUBLIC_PIX_KEY?.trim() ?? "";
 
 function readActiveTab(): string | null {
   try {
@@ -71,16 +78,36 @@ export function Studio() {
   const [autoDrafts, setAutoDrafts] = useState<Record<string, AutoDraft | undefined>>({});
   const importInput = useRef<HTMLInputElement>(null);
   const isClient = useIsClient();
-  const { onboardingDone } = useSettings();
+  const locale = useLocale();
+  const { onboardingDone, onboardingSeen, hadAiKey } = useSettings();
   // Só decide depois de montar no navegador, para não piscar o onboarding para quem já configurou.
   const showOnboarding = isClient && !onboardingDone;
+  /** Aba aberta com a revisão de exemplo (primeiro acesso ou modelo do estado vazio). */
+  const [sampleTabId, setSampleTabId] = useState<string | null>(null);
+  const [pixOpen, setPixOpen] = useState(false);
 
   function finishOnboarding({ tab }: OnboardingResult) {
-    updateSettings({ onboardingDone: true });
+    // Primeira vez (guia curto): a aba pronta abre com o exemplo, para ver o produto antes de configurar.
+    const firstRun = !onboardingSeen;
+    updateSettings({ onboardingDone: true, onboardingSeen: true });
     if (tab === "new") setCreating(true);
     else if (tab === "import") setImportingDecks(true);
-    else if (tab) selectTab(tab);
-    else selectTab(HOME);
+    else if (tab) {
+      if (firstRun) setSampleTabId(tab);
+      selectTab(tab);
+    } else selectTab(HOME);
+  }
+
+  /** Estado vazio do Início: recria a aba do modelo (se preciso) e abre com o exemplo. */
+  async function startTemplate(kind: "general" | "vocab") {
+    try {
+      const tab = createTemplateTab(kind, locale);
+      if (!tabs?.some((item) => item.id === tab.id)) await saveTab.mutateAsync(tab);
+      setSampleTabId(tab.id);
+      selectTab(tab.id);
+    } catch {
+      toast.error(t("Não consegui criar a aba."));
+    }
   }
 
   useEffect(() => {
@@ -252,23 +279,10 @@ export function Studio() {
         </nav>
 
         <main className="grid min-w-0 content-start gap-6">
-          {!hasAi && (
-            <Alert>
-              <KeyRoundIcon />
-              <AlertTitle>
-                {t("Configure a sua IA ({provider})", { provider: PROVIDERS[generator.provider].name })}
-              </AlertTitle>
-              <AlertDescription>
-                {t(
-                  "A geração de cards usa a sua própria chave, que fica só no seu navegador. Dá para escolher entre DeepSeek, OpenAI, Gemini, OpenRouter, Groq e Mistral.",
-                )}
-              </AlertDescription>
-              <AlertAction>
-                <Button size="sm" onClick={() => setSettingsOpen(true)}>
-                  {t("Configurar")}
-                </Button>
-              </AlertAction>
-            </Alert>
+          {!hasAi && hadAiKey && !activeTab && (
+            <div id="inline-key-top">
+              <InlineKeyCard provider={generator.provider} returning onOpenSettings={() => setSettingsOpen(true)} />
+            </div>
           )}
 
           {tabsFailed && !tabs ? (
@@ -290,6 +304,7 @@ export function Studio() {
               onOpenAnkiHelp={() => setAnkiHelpOpen(true)}
               onImportDecks={() => setImportingDecks(true)}
               onOpenSettings={() => setSettingsOpen(true)}
+              onStartTemplate={(kind) => void startTemplate(kind)}
             />
           ) : activeId === WEAK ? (
             <WeakSpotsView onReinforce={sendToTab} />
@@ -323,6 +338,9 @@ export function Studio() {
               }}
               onTabCreated={(tab: Tab) => selectTab(tab.id)}
               autoDraft={autoDrafts[activeTab.id]}
+              showSample={sampleTabId === activeTab.id}
+              onDismissSample={() => setSampleTabId((current) => (current === activeTab.id ? null : current))}
+              onOpenSettings={() => setSettingsOpen(true)}
               onAutoDraftStatus={(draft, status) =>
                 setAutoDrafts((current) =>
                   current[activeTab.id]?.draft === draft
@@ -376,11 +394,41 @@ export function Studio() {
               {t("Código-fonte")}
             </a>
           </nav>
+          <nav aria-label={t("Apoie o projeto")} className="flex items-center gap-4" data-testid="support-links">
+            <span className="flex items-center gap-1.5">
+              <HeartIcon className="size-3.5 text-rose-500" aria-hidden /> {t("Apoie o projeto")}:
+            </span>
+            <a className="hover:text-foreground hover:underline" href={SPONSORS_URL} target="_blank" rel="noreferrer">
+              GitHub Sponsors
+            </a>
+            {locale === "pt" && PIX_KEY && (
+              <button type="button" className="hover:text-foreground hover:underline" onClick={() => setPixOpen(true)}>
+                Pix
+              </button>
+            )}
+          </nav>
         </div>
       </footer>
 
+      {locale === "pt" && PIX_KEY && (
+        <Dialog open={pixOpen} onOpenChange={setPixOpen}>
+          <DialogContent className="sm:max-w-sm">
+            <DialogHeader>
+              <DialogTitle>{t("Apoie com Pix")}</DialogTitle>
+              <DialogDescription>
+                {t("O Anki Studio é gratuito e de código aberto. Qualquer valor ajuda a manter o projeto.")}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex items-center gap-2 rounded-lg border bg-muted/60 py-1.5 pr-1.5 pl-3 text-sm">
+              <span className="min-w-0 flex-1 break-all">{t("Chave Pix: {key}", { key: PIX_KEY })}</span>
+              <CopyButton value={PIX_KEY} label={t("Copiar chave Pix")} />
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
       <AnkiConnectDialog open={ankiHelpOpen} onOpenChange={setAnkiHelpOpen} />
-      {showOnboarding && <Onboarding onFinish={finishOnboarding} />}
+      {showOnboarding && <Onboarding onFinish={finishOnboarding} full={onboardingSeen} />}
       {isClient && onboardingDone && <GameWatcher />}
       <TabEditorDialog open={creating} onOpenChange={setCreating} onSaved={(tab) => selectTab(tab.id)} />
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />

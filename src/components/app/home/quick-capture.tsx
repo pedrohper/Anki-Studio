@@ -9,12 +9,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { useEffectiveModels, useHasAiAccess } from "@/hooks/use-studio";
 import { api } from "@/lib/client/api";
 import { readStudyFile } from "@/lib/client/files";
+import { useSettings } from "@/lib/client/settings";
 import { takeSharedItem } from "@/lib/client/share";
 import { toast } from "@/lib/client/toast";
 import type { Tab } from "@/lib/schemas/tab";
 import { generationMaterialError } from "@/lib/shared/text";
 import { cn } from "@/lib/utils";
 import type { GenerationDraft } from "../cards/material-input";
+import { InlineKeyCard } from "../llm/key-quickstart";
 
 const YOUTUBE = /youtu\.?be/i;
 const ONLY_URL = /^https?:\/\/\S+$/i;
@@ -40,6 +42,9 @@ export function QuickCapture({
   const input = useRef<HTMLInputElement>(null);
   const { generator } = useEffectiveModels();
   const hasAi = useHasAiAccess();
+  const { hadAiKey } = useSettings();
+  /** Pediu para mandar sem chave: pede a chave aqui mesmo e manda assim que ela for validada. */
+  const [askKey, setAskKey] = useState(false);
 
   const readFile = useMutation({
     mutationFn: async (selected: File) => ({ name: selected.name, text: await readStudyFile(selected) }),
@@ -115,6 +120,15 @@ export function QuickCapture({
     onError: (error) => toast.error(error.message),
   });
 
+  function submit() {
+    if (send.isPending) return;
+    if (!hasAi) {
+      setAskKey(true);
+      return;
+    }
+    send.mutate();
+  }
+
   return (
     <section
       ref={section}
@@ -163,23 +177,29 @@ export function QuickCapture({
         }
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !send.isPending) send.mutate();
+          if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !send.isPending) submit();
         }}
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button variant="ghost" size="sm" onClick={() => input.current?.click()} disabled={readFile.isPending}>
           {readFile.isPending ? <Loader2Icon className="animate-spin" /> : <FileTextIcon />} {t("Escolher arquivo")}
         </Button>
-        <Button
-          onClick={() => send.mutate()}
-          disabled={send.isPending || (!text.trim() && !file) || !hasAi}
-          title={hasAi ? undefined : t("Configure a sua IA primeiro")}
-          data-testid="quick-capture-send"
-        >
+        <Button onClick={submit} disabled={send.isPending || (!text.trim() && !file)} data-testid="quick-capture-send">
           {send.isPending ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
           {send.isPending ? t("Descobrindo a aba…") : t("Mandar para a aba certa")}
         </Button>
       </div>
+      {askKey && !hasAi && (
+        <InlineKeyCard
+          provider={generator.provider}
+          returning={hadAiKey}
+          onCancel={() => setAskKey(false)}
+          onValid={() => {
+            setAskKey(false);
+            send.mutate();
+          }}
+        />
+      )}
       <input
         ref={input}
         type="file"

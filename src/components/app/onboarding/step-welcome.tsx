@@ -27,7 +27,10 @@ const FEATURES = [
   },
 ];
 
-export const StepWelcome = forwardRef<HTMLHeadingElement>(function StepWelcome(_props, ref) {
+export const StepWelcome = forwardRef<HTMLHeadingElement, { short?: boolean }>(function StepWelcome(
+  { short = false },
+  ref,
+) {
   const t = useT();
   const { userName } = useSettings();
   return (
@@ -37,7 +40,11 @@ export const StepWelcome = forwardRef<HTMLHeadingElement>(function StepWelcome(_
         icon={SparklesIcon}
         eyebrow="Boas-vindas"
         title="Seu estúdio de flashcards com IA"
-        description="Em uns 2 minutos a gente deixa tudo pronto: a chave da IA, a conexão com o Anki e seus dados. Dá para pular qualquer etapa e voltar depois pelas Configurações."
+        description={
+          short
+            ? "Escolha uma aba e veja um exemplo de revisão pronto, sem chave e sem cadastro. A chave da IA só é pedida quando você gerar os seus próprios cards."
+            : "Em uns 2 minutos a gente deixa tudo pronto: a chave da IA, a conexão com o Anki e seus dados. Dá para pular qualquer etapa e voltar depois pelas Configurações."
+        }
       />
       <div className="grid gap-2">
         <Label htmlFor="onboarding-name" className="text-base">

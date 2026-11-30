@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { DownloadIcon, InfoIcon, Loader2Icon, SendIcon } from "lucide-react";
+import { DownloadIcon, InfoIcon, Loader2Icon, SendIcon, SparklesIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { useT } from "@/components/app/common/i18n-provider";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
@@ -24,6 +24,7 @@ import type { Tab } from "@/lib/schemas/tab";
 import { nowIso } from "@/lib/shared/id";
 import { toAnkiTag, toMediaFilename } from "@/lib/shared/text";
 import { tabVoice } from "@/lib/tts/voices";
+import { AnkiSendSheet } from "../anki/anki-send-sheet";
 import { sanitizeEditedHtml } from "./card-html";
 import { CardItem } from "./card-item";
 import { ReviewerPanel } from "./reviewer-panel";
@@ -44,12 +45,15 @@ export function PlanReview({
   onChange,
   onRunReview,
   reviewerLabel,
+  sample,
 }: {
   tab: Tab;
   review: ReviewState;
   onChange: (updater: (review: ReviewState) => ReviewState) => void;
   onRunReview?: () => void;
   reviewerLabel?: string;
+  /** Revisão de exemplo (estática): nada é enviado nem exportado; o rodapé chama para gerar de verdade. */
+  sample?: { onUseOwnMaterial: () => void };
 }) {
   const t = useT();
   const { plan, items } = review;
@@ -58,6 +62,8 @@ export function PlanReview({
   const { client } = useAnkiClient();
   const audioCache = useRef(new Map<string, Audio>());
   const [audioLoadingId, setAudioLoadingId] = useState<string | null>(null);
+  /** Anki desconectado na hora de enviar: oferece conectar ou baixar o .apkg. */
+  const [sendSheetOpen, setSendSheetOpen] = useState(false);
 
   const preparedItems = items.map(prepareItem);
   const included = preparedItems.filter((item) => item.included);
@@ -256,6 +262,8 @@ export function PlanReview({
   const busy = send.isPending || exportApkg.isPending || saveDelivery.isPending || Boolean(pendingRecord);
   const invalidDeck = !deckName || deckName.length > 200;
   const allIncluded = items.every((item) => item.included || item.status === "sent" || item.status === "duplicate");
+  const apkgDisabled =
+    busy || included.length === 0 || invalidDeck || included.some(({ card }) => invalidCards.get(card.id));
 
   return (
     <Card data-testid="plan-review">
@@ -379,27 +387,36 @@ export function PlanReview({
           </>
         )}
 
-        {items.length > 0 && (
+        {items.length > 0 && sample && (
+          <div
+            className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-2 border-t bg-card/95 px-4 pt-4 pb-1 backdrop-blur"
+            data-testid="sample-footer"
+          >
+            <p className="min-w-0 flex-1 text-muted-foreground text-sm">
+              {t("É só um exemplo: nada vai para o Anki. Gostou?")}
+            </p>
+            <Button onClick={sample.onUseOwnMaterial}>
+              <SparklesIcon /> {t("Gerar com o meu material")}
+            </Button>
+          </div>
+        )}
+
+        {items.length > 0 && !sample && (
           <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t bg-card/95 px-4 pt-4 pb-1 backdrop-blur">
             <Button
               variant="outline"
-              disabled={
-                busy || included.length === 0 || invalidDeck || included.some(({ card }) => invalidCards.get(card.id))
-              }
+              disabled={apkgDisabled}
               onClick={() => exportApkg.mutate({ selected: included, submitted: review })}
             >
               {exportApkg.isPending ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />} {t("Baixar .apkg")}
             </Button>
             <Button
               disabled={
-                busy ||
-                pending.length === 0 ||
-                invalidDeck ||
-                pending.some(({ card }) => invalidCards.get(card.id)) ||
-                !anki?.connected
+                busy || pending.length === 0 || invalidDeck || pending.some(({ card }) => invalidCards.get(card.id))
               }
-              title={anki?.connected ? undefined : t("Conecte o Anki para enviar direto")}
-              onClick={() => send.mutate({ selected: pending, submitted: review })}
+              onClick={() =>
+                anki?.connected ? send.mutate({ selected: pending, submitted: review }) : setSendSheetOpen(true)
+              }
               data-testid="send-to-anki"
             >
               {send.isPending ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
@@ -407,7 +424,7 @@ export function PlanReview({
             </Button>
           </div>
         )}
-        {items.length > 0 && tab.features.audio && (
+        {items.length > 0 && tab.features.audio && !sample && (
           <p className="text-right text-muted-foreground text-xs">
             {t("O áudio de {n} cards é gerado na hora do envio.", {
               n: items.filter((item) => item.card.audioText).length,
@@ -415,6 +432,16 @@ export function PlanReview({
           </p>
         )}
       </CardContent>
+      {!sample && (
+        <AnkiSendSheet
+          open={sendSheetOpen}
+          onOpenChange={setSendSheetOpen}
+          count={pending.length}
+          onSend={() => send.mutate({ selected: pending, submitted: review })}
+          onDownload={() => exportApkg.mutate({ selected: included, submitted: review })}
+          downloadDisabled={apkgDisabled}
+        />
+      )}
     </Card>
   );
 }

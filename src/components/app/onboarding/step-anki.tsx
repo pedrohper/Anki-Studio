@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckCircle2Icon, LayersIcon, Loader2Icon, RefreshCwIcon } from "lucide-react";
-import { forwardRef, useEffect, useId } from "react";
+import { forwardRef, useEffect, useId, useState } from "react";
 import { useT } from "@/components/app/common/i18n-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAnkiClient, useAnkiStatus } from "@/hooks/use-studio";
 import { updateSettings, useSettings } from "@/lib/client/settings";
-import { AnkiSetupGuide } from "../anki/anki-setup-guide";
+import { AnkiSetupGuide, LocalNetworkCallout } from "../anki/anki-setup-guide";
 import { StepHeader } from "./step-header";
 
 export const StepAnki = forwardRef<HTMLHeadingElement>(function StepAnki(_props, ref) {
@@ -19,13 +19,14 @@ export const StepAnki = forwardRef<HTMLHeadingElement>(function StepAnki(_props,
   const { mode } = useAnkiClient();
   const { data: anki, refetch, isFetching } = useAnkiStatus();
   const connected = anki?.connected ?? false;
+  /** Só procura o Anki a cada 3 s depois de a pessoa dizer que terminou os passos. */
+  const [checking, setChecking] = useState(false);
 
-  // Nesta etapa a pessoa está configurando o Anki agora: confere a cada 3s.
   useEffect(() => {
-    if (connected) return;
+    if (connected || !checking) return;
     const timer = setInterval(() => void refetch(), 3_000);
     return () => clearInterval(timer);
-  }, [connected, refetch]);
+  }, [connected, checking, refetch]);
 
   return (
     <div className="grid gap-8">
@@ -49,19 +50,34 @@ export const StepAnki = forwardRef<HTMLHeadingElement>(function StepAnki(_props,
         <div className="flex items-center gap-3">
           {connected ? (
             <CheckCircle2Icon className="size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-          ) : (
+          ) : checking ? (
             <Loader2Icon className="size-5 shrink-0 animate-spin text-amber-600 dark:text-amber-400" />
+          ) : (
+            <LayersIcon className="size-5 shrink-0 text-amber-600 dark:text-amber-400" />
           )}
           <p className="flex-1 font-medium text-sm">
             {connected
               ? t("Anki conectado · {n} baralhos encontrados", { n: anki?.decks.length ?? 0 })
-              : t("Procurando o Anki…")}
+              : checking
+                ? t("Procurando o Anki…")
+                : t("Siga os passos abaixo e depois clique em verificar.")}
           </p>
-          {!connected && (
-            <Button size="sm" variant="outline" onClick={() => refetch()} disabled={isFetching}>
-              <RefreshCwIcon className={isFetching ? "animate-spin" : undefined} /> {t("Testar agora")}
-            </Button>
-          )}
+          {!connected &&
+            (checking ? (
+              <Button size="sm" variant="outline" onClick={() => refetch()} disabled={isFetching}>
+                <RefreshCwIcon className={isFetching ? "animate-spin" : undefined} /> {t("Testar agora")}
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                onClick={() => {
+                  setChecking(true);
+                  void refetch();
+                }}
+              >
+                {t("Já instalei, verificar agora")}
+              </Button>
+            ))}
         </div>
         {connected && anki && anki.decks.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
@@ -73,6 +89,7 @@ export const StepAnki = forwardRef<HTMLHeadingElement>(function StepAnki(_props,
             {anki.decks.length > 8 && <Badge variant="outline">+{anki.decks.length - 8}</Badge>}
           </div>
         )}
+        {!connected && !checking && mode !== "proxy" && <LocalNetworkCallout className="bg-background/60" />}
       </output>
 
       {!connected && <AnkiSetupGuide mode={mode} />}
