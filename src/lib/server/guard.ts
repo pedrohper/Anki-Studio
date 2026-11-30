@@ -3,18 +3,25 @@ import { accessState } from "./access-store";
 import { deploymentHealth, isAllowedOrigin, isPrivateMode, isTunnelEnabled } from "./deployment";
 import { getEnv } from "./env";
 import { ApiError } from "./errors";
-import { enforceRateLimit } from "./rate-limit";
+import { enforceDurableRateLimit, enforceRateLimit } from "./rate-limit";
 import { sessionTokenFrom } from "./session-cookie";
 import { validateSession } from "./session-store";
 
 /** Quantas vezes o limite por cliente cabe no teto global da categoria. */
 const GLOBAL_FACTOR = 10;
 
-/** Limite por grupo de rota (IA, rede, arquivos): global da categoria e por cliente confiável. */
-export function guard(request: Request, bucket: "ai" | "network" | "files") {
+/**
+ * Limite por grupo de rota (IA, rede, arquivos): global da categoria e por
+ * cliente confiável. O limite em memória é conferido na hora (lança o 429 de
+ * forma síncrona); a promessa devolvida cobre o armazenamento durável opcional
+ * (ver rate-limit.ts), por isso as rotas fazem `await guard(...)`.
+ */
+export function guard(request: Request, bucket: "ai" | "network" | "files"): Promise<void> {
   const perMinute = getEnv().RATE_LIMIT_PER_MINUTE;
   const perClient = bucket === "ai" ? perMinute : perMinute * 3;
-  enforceRateLimit(bucket, request, { perClient, global: perClient * GLOBAL_FACTOR });
+  const rule = { perClient, global: perClient * GLOBAL_FACTOR };
+  enforceRateLimit(bucket, request, rule);
+  return enforceDurableRateLimit(bucket, request, rule);
 }
 
 /** Rotas que só existem no modo private (admin, acesso, Anki, rede, lembrete, store): 404 fora dele. */

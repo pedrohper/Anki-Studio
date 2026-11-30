@@ -1,5 +1,6 @@
 import "server-only";
-import { trustedClientId } from "./deployment";
+import { isIP } from "node:net";
+import { isPublicMode, trustedClientId } from "./deployment";
 import { ApiError } from "./errors";
 
 /**
@@ -9,7 +10,12 @@ import { ApiError } from "./errors";
  *
  * Cada categoria tem um limite global (todos os clientes somados) e um limite
  * por cliente, que só existe quando a identidade do cliente vem de um header
- * de fronteira confiável (ANKI_STUDIO_TRUSTED_IP_HEADER, ver deployment.ts).
+ * de fronteira confiável (ANKI_STUDIO_TRUSTED_IP_HEADER, ou x-real-ip na
+ * Vercel; ver deployment.ts).
+ *
+ * Opcionalmente, um armazenamento durável (ex.: Redis via REST) pode ser
+ * plugado com setRateLimitStore: ele soma os pedidos de todas as instâncias.
+ * O limite em memória continua valendo como primeira linha.
  */
 const MAX_KEYS = 10_000;
 const hits = new Map<string, number[]>();
@@ -17,6 +23,34 @@ const hits = new Map<string, number[]>();
 /** Cliente confiável (IP da fronteira) ou "untrusted" quando não dá para saber. */
 export function clientIp(request: Request): string {
   return trustedClientId(request) ?? "untrusted";
+}
+
+/**
+ * Primeiros 64 bits de um IPv6 (ex.: "2001:db8:1:2::/64"). Uma conexão
+ * doméstica costuma receber um /64 inteiro, então contar por endereço deixaria
+ * a pessoa trocar de IP a cada pedido. IPv4 (inclusive o mapeado em IPv6) fica igual.
+ */
+export function ipv6Prefix64(ip: string): string {
+  if (isIP(ip) !== 6) return ip;
+  const dotted = ip.match(/(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (dotted?.[1]) return dotted[1];
+  const [head = "", tail] = ip.toLowerCase().split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups =
+    tail === undefined ? left : [...left, ...Array<string>(8 - left.length - right.length).fill("0"), ...right];
+  const prefix = groups.slice(0, 4).map((group) => Number.parseInt(group || "0", 16).toString(16));
+  return `${prefix.join(":")}::/64`;
+}
+
+/**
+ * Chave do cliente no limite por cliente. No modo public (site aberto) o IPv6
+ * é agrupado por /64; no private a chave segue sendo o IP exato, como antes.
+ */
+export function rateLimitClientKey(request: Request): string | null {
+  const ip = trustedClientId(request);
+  if (!ip) return null;
+  return isPublicMode() ? ipv6Prefix64(ip) : ip;
 }
 
 function prune(now: number, windowMs: number) {
@@ -64,18 +98,74 @@ export interface RateLimitRule {
   windowMs?: number;
 }
 
+/** Chaves (e limites) que um pedido da categoria consome: global e, se houver, do cliente. */
+function limitKeys(category: string, request: Request, rule: RateLimitRule): Array<[string, number]> {
+  const client = rateLimitClientKey(request);
+  const keys: Array<[string, number]> = [[`${category}:global`, rule.global]];
+  if (client) keys.push([`${category}:client:${client}`, rule.perClient]);
+  return keys;
+}
+
 /**
  * Confere o global e o do cliente antes de contar qualquer um, para uma
  * requisição recusada não gastar a vaga do outro balde.
  */
 export function enforceRateLimit(category: string, request: Request, rule: RateLimitRule, now = Date.now()): void {
   const windowMs = rule.windowMs ?? 60_000;
-  const client = trustedClientId(request);
-  const keys: Array<[string, number]> = [[`${category}:global`, rule.global]];
-  if (client) keys.push([`${category}:client:${client}`, rule.perClient]);
+  const keys = limitKeys(category, request, rule);
   const wait = Math.max(...keys.map(([key, limit]) => retryAfter(key, limit, windowMs, now)));
   if (wait > 0) throw tooMany(wait);
   for (const [key, limit] of keys) record(key, limit, windowMs, now);
+}
+
+// ---------- armazenamento durável (opcional) ----------
+
+export interface RateLimitHit {
+  /** O pedido ainda cabe no limite da janela? */
+  allowed: boolean;
+  /** Segundos até abrir vaga (usado só quando allowed = false). */
+  retryAfterSeconds: number;
+}
+
+/**
+ * Contador compartilhado entre instâncias (Upstash/Vercel KV, Redis…). `hit`
+ * conta o pedido na chave e diz se ele ainda cabe em `limit` por `windowMs`.
+ * A implementação cuida do prefixo das chaves e da expiração.
+ */
+export interface RateLimitStore {
+  hit(key: string, limit: number, windowMs: number): Promise<RateLimitHit>;
+}
+
+let durableStore: RateLimitStore | null = null;
+
+/** Liga (ou desliga, com null) o armazenamento durável. Sem ele, só vale a memória. */
+export function setRateLimitStore(store: RateLimitStore | null) {
+  durableStore = store;
+}
+
+/**
+ * Segunda linha, depois do limite em memória: consulta o armazenamento
+ * durável, se houver. Se ele falhar (rede, credencial), segue só com a
+ * memória: o site não pode cair porque o contador externo caiu.
+ */
+export async function enforceDurableRateLimit(category: string, request: Request, rule: RateLimitRule): Promise<void> {
+  const store = durableStore;
+  if (!store) return;
+  const windowMs = rule.windowMs ?? 60_000;
+  let results: RateLimitHit[];
+  try {
+    results = await Promise.all(
+      limitKeys(category, request, rule).map(([key, limit]) => store.hit(key, limit, windowMs)),
+    );
+  } catch (error) {
+    console.warn(
+      "[rate-limit] armazenamento durável indisponível:",
+      error instanceof Error ? error.name : typeof error,
+    );
+    return;
+  }
+  const blocked = results.filter((result) => !result.allowed);
+  if (blocked.length) throw tooMany(Math.max(1, ...blocked.map((result) => Math.ceil(result.retryAfterSeconds))));
 }
 
 export function resetRateLimit() {

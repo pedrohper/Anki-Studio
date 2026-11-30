@@ -5,11 +5,12 @@ import { extractFromUrl, extractFromYoutube } from "@/lib/server/extract";
 import { guard } from "@/lib/server/guard";
 
 export const runtime = "nodejs";
-export const maxDuration = 30;
+// Página: até 12s (ssrf.ts). YouTube: até 4 idiomas de legenda em sequência.
+export const maxDuration = 60;
 
 export async function POST(request: Request) {
   try {
-    guard(request, "network");
+    await guard(request, "network");
     const { url, kind } = await readJson(request, extractUrlRequestSchema);
     const result = kind === "youtube" ? await extractFromYoutube(url) : await extractFromUrl(url);
     return NextResponse.json({ title: result.title.slice(0, 200), text: result.text.slice(0, 160_000) });
