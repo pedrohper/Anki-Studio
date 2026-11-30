@@ -677,7 +677,7 @@ export const DE: Record<string, string> = {
   "Por onde começar": "Wo du anfängst",
   "Por onde você quer começar?": "Wo möchtest du anfangen?",
   "Português (Brasil) · {v}": "Portugiesisch (Brasilien) · {v}",
-  "Português e exatas": "Portugiesisch und MINT",
+  "Português e exatas": "Stark in Sprachen und MINT",
   Prata: "Silber",
   "Precisa do Anki Desktop aberto com o add-on AnkiConnect (código 2055492159). Sem ele, use o botão “Baixar .apkg”.":
     "Benötigt geöffnetes Anki Desktop mit dem Add-on AnkiConnect (Code 2055492159). Ohne es nutze die Schaltfläche „.apkg herunterladen“.",
