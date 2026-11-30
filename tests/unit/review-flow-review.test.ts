@@ -9,7 +9,7 @@ import { studyPlanSchema } from "@/lib/schemas/card";
 import type { ReviewDraft } from "@/lib/schemas/review-draft";
 import { plan } from "../e2e/mocks";
 
-it.fails("restores in-progress edits when a backup moves to a fresh browser database", async () => {
+it("restores in-progress edits when a backup moves to a fresh browser database", async () => {
   // docs/review/v1-review.md#m6-backup-omits-review-drafts
   const originalFactory = globalThis.indexedDB;
   try {

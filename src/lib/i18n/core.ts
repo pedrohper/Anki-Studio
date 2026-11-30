@@ -54,17 +54,29 @@ export function resolveLocale(
   acceptLanguage: string | undefined | null,
 ): Locale {
   if (isLocale(cookieValue)) return cookieValue;
-  for (const part of acceptLanguage?.split(",") ?? []) {
-    const base = part.split(";")[0]?.trim().toLowerCase().split("-")[0];
-    if (isLocale(base)) return base;
-  }
-  return DEFAULT_LOCALE;
+  // Respeita o peso "q" (RFC 9110): maior primeiro, q=0 exclui; empate mantém a ordem do cabeçalho.
+  const ranked = (acceptLanguage?.split(",") ?? [])
+    .map((part, index) => {
+      const [range = "", ...params] = part.split(";");
+      const qParam = params.map((param) => param.trim()).find((param) => param.startsWith("q="));
+      const q = qParam ? Number(qParam.slice(2)) : 1;
+      return { base: range.trim().toLowerCase().split("-")[0], q: Number.isFinite(q) ? q : 0, index };
+    })
+    .filter(({ base, q }) => isLocale(base) && q > 0)
+    .sort((a, b) => b.q - a.q || a.index - b.index);
+  const best = ranked[0]?.base;
+  return isLocale(best) ? best : DEFAULT_LOCALE;
 }
 
 export function interpolate(text: string, vars?: TranslateVars): string {
   if (!vars) return text;
-  return text.replace(/\{(\w+)\}/g, (match, name: string) => (name in vars ? String(vars[name]) : match));
+  return text.replace(/\{(\w+)\}/g, (match, name: string) => (Object.hasOwn(vars, name) ? String(vars[name]) : match));
 }
+
+const literalLength = (template: string) => template.replace(/\{\w+\}/g, "").length;
+
+/** Mensagens montadas maiores que isto não são de modelo: evita custo de regex em texto do usuário. */
+const MAX_TEMPLATE_INPUT = 600;
 
 type Pattern = { regex: RegExp; names: string[]; source: string };
 
@@ -87,19 +99,26 @@ function templatePatterns(): Pattern[] {
         })
         .join("");
       return { regex: new RegExp(`^${body}$`), names, source };
-    });
+    })
+    // O modelo com mais texto fixo é o mais específico e precisa ser testado antes
+    // (ex.: "… baralho {deck} (sem IA)" antes de "… baralho {deck}").
+    .sort((a, b) => literalLength(b.source) - literalLength(a.source));
   return patterns;
 }
 
+/** Só propriedades próprias: "constructor" ou "toString" nunca viram tradução. */
+const own = (dictionary: Record<string, string>, key: string) =>
+  Object.hasOwn(dictionary, key) ? dictionary[key] : undefined;
+
 function lookup(locale: Exclude<Locale, "pt">, text: string): string | undefined {
-  return DICTIONARIES[locale][text] ?? EN[text];
+  return own(DICTIONARIES[locale], text) ?? own(EN, text);
 }
 
 export function translate(locale: Locale, text: string, vars?: TranslateVars): string {
   if (locale === "pt") return interpolate(text, vars);
   const exact = lookup(locale, text);
   if (exact !== undefined) return interpolate(exact, vars);
-  if (!vars) {
+  if (!vars && text.length <= MAX_TEMPLATE_INPUT) {
     // Mensagem já montada (ex.: vinda do servidor): tenta casar com um modelo.
     for (const { regex, names, source } of templatePatterns()) {
       const match = regex.exec(text);

@@ -20,9 +20,13 @@ export function tc(text: string, vars?: TranslateVars): string {
   return translate(currentLocale(), text, vars);
 }
 
-/** Salva o idioma por 1 ano e recarrega para o servidor renderizar tudo de novo. */
-export function changeLocale(locale: Locale) {
+/**
+ * Salva o idioma por 1 ano (o servidor lê no próximo carregamento) e já
+ * atualiza o <html>, que o tc() e os leitores de tela usam.
+ */
+export function applyLocale(locale: Locale) {
   // biome-ignore lint/suspicious/noDocumentCookie: cookie simples de preferência, lido no servidor
   document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=31536000; samesite=lax`;
-  window.location.reload();
+  document.documentElement.lang = HTML_LANG[locale];
+  document.documentElement.dataset.locale = locale;
 }

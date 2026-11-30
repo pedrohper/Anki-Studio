@@ -295,7 +295,8 @@ export function toApiError(error: unknown, provider: ProviderId): ApiError {
         if (error.status === 400) {
           return new ApiError(
             400,
-            `${name} recusou o pedido: ${String(error.message).slice(0, 200)}`,
+            // A mensagem do provedor pode repetir trechos do material ou dados da conta: não repassa.
+            `${name} recusou o pedido.`,
             "llm_bad_request",
           );
         }

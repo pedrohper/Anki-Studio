@@ -377,8 +377,6 @@ export const ES: Record<string, string> = {
   "Faça 100 revisões num dia só.": "Haz 100 repasos en un solo día.",
   "Faça 300 revisões num dia só.": "Haz 300 repasos en un solo día.",
   "Feche e abra o Anki de novo": "Cierra y vuelve a abrir Anki",
-  "Ficam só neste navegador e vão direto para o provedor a cada pedido; o servidor não guarda nenhuma.":
-    "Se quedan en este navegador y van directo al proveedor en cada petición; el servidor no guarda ninguna.",
   "Fiz tudo e não conecta": "Lo hice todo y no conecta",
   Foco: "Enfoque",
   Fonte: "Fuente",
@@ -576,8 +574,6 @@ export const ES: Record<string, string> = {
   "Nível {level}": "Nivel {level}",
   "O Anki Studio fala com o seu Anki por um complemento gratuito chamado AnkiConnect. Você instala uma vez só.":
     "Anki Studio habla con tu Anki a través de un complemento gratuito llamado AnkiConnect. Solo lo instalas una vez.",
-  "O Anki Studio funciona com vários provedores. Você usa a sua própria chave, que fica só neste navegador e vai direto para o provedor a cada pedido. Cada material custa poucos centavos.":
-    "Anki Studio funciona con varios proveedores. Usas tu propia clave, que se queda en este navegador y va directo al proveedor en cada petición. Cada material cuesta unos céntimos.",
   "O Anki está aberto? Ele precisa ficar aberto (pode estar em segundo plano).":
     "¿Anki está abierto? Tiene que seguir abierto (puede estar en segundo plano).",
   "O Anki não respondeu.": "Anki no respondió.",
@@ -1029,4 +1025,11 @@ export const ES: Record<string, string> = {
   "≈ US$ 0,75": "≈ 0,75 US$",
   "≈ US$ 1": "≈ 1 US$",
   "≈ US$ 1,40": "≈ 1,40 US$",
+  "{name} recusou o pedido.": "{name} rechazó la solicitud.",
+  "Gerar de novo substitui a revisão aberta, e os cards que ainda não foram enviados serão perdidos. Continuar?":
+    "Generar de nuevo sustituye la revisión abierta y se perderán las tarjetas que aún no enviaste. ¿Continuar?",
+  "Ficam guardadas só neste navegador. A cada pedido, a chave passa pelo servidor do Anki Studio até o provedor, sem ser guardada.":
+    "Se guardan solo en este navegador. En cada petición, la clave pasa por el servidor de Anki Studio hasta el proveedor, sin guardarse.",
+  "O Anki Studio funciona com vários provedores. Você usa a sua própria chave, que fica guardada só neste navegador e passa pelo servidor até o provedor a cada pedido, sem ser guardada. Cada material custa poucos centavos.":
+    "Anki Studio funciona con varios proveedores. Usas tu propia clave, que se guarda solo en este navegador y pasa por el servidor hasta el proveedor en cada petición, sin guardarse. Cada material cuesta unos céntimos.",
 };

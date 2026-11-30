@@ -57,9 +57,9 @@ I wanted AI-made cards that I could actually trust. Most generators give you a w
 ## Privacy
 
 - **There is no account and no database.** Tabs, history and settings live in your browser (IndexedDB), and you can export a backup file.
-- **Your AI key stays in your browser.** Each request sends only the key for the provider being used, and only to that provider. The server never stores or logs keys.
+- **Your AI key is stored only in your browser.** For each request, the browser sends the key for the provider in use to Anki Studio's API, which forwards it to that provider and discards it. The server never stores or logs keys. If you want the key to go straight from your machine to the provider, [run it locally](#run-it-on-your-computer).
 - **PDFs are read locally.** The text is extracted in your browser.
-- **Your material goes to the AI provider you choose** so it can generate cards. If you want nothing to leave your machine, run it locally with Ollama.
+- **What passes through the server:** the material you turn into cards, plus any context the feature needs (existing card fronts from the target deck to avoid duplicates, deck samples when turning decks into tabs, your most-lapsed cards for Weak spots). Text for speech goes to the voice service, and an `.apkg` export sends the selected cards and audio so the server can build the file. None of it is stored. If you want nothing to leave your machine, run it locally with Ollama.
 
 ## Getting started
 

@@ -11,12 +11,12 @@ describe("locale negotiation", () => {
     expect(requestLocale(request)).toBe("fr");
   });
 
-  it.fails("chooses the highest-weight supported language", () => {
+  it("chooses the highest-weight supported language", () => {
     // docs/review/v1-review.md#l1-language-weights-are-ignored
     expect(resolveLocale(undefined, "ja;q=1, es;q=0.3, fr-CA;q=0.9")).toBe("fr");
   });
 
-  it.fails("excludes a language with zero weight", () => {
+  it("excludes a language with zero weight", () => {
     // docs/review/v1-review.md#l1-language-weights-are-ignored
     expect(resolveLocale(undefined, "de;q=0, es;q=0.8")).toBe("es");
   });
@@ -28,7 +28,7 @@ describe("localized messages", () => {
     expect(translate("en", "Criada a partir do baralho {deck}", { deck })).toBe(`Created from the ${deck} deck`);
   });
 
-  it.fails("picks the more specific assembled message when templates overlap", () => {
+  it("picks the more specific assembled message when templates overlap", () => {
     // docs/review/v1-review.md#m7-template-matching-changes-text
     expect(translate("en", "Criada a partir do baralho Geografia (sem IA)")).toBe(
       "Created from the Geografia deck (no AI)",

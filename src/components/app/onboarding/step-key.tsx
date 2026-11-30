@@ -61,7 +61,7 @@ export const StepKey = forwardRef<HTMLHeadingElement>(function StepKey(_props, r
         icon={SparklesIcon}
         eyebrow="Inteligência artificial"
         title="Escolha a sua IA"
-        description="O Anki Studio funciona com vários provedores. Você usa a sua própria chave, que fica só neste navegador e vai direto para o provedor a cada pedido. Cada material custa poucos centavos."
+        description="O Anki Studio funciona com vários provedores. Você usa a sua própria chave, que fica guardada só neste navegador e passa pelo servidor até o provedor a cada pedido, sem ser guardada. Cada material custa poucos centavos."
       />
 
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4 text-sm">

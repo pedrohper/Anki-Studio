@@ -15,12 +15,13 @@ vi.mock("@/lib/client/db", () => ({
 
 afterEach(cleanup);
 
-it.fails("protects the active edited batch from replacement by a second generation", async () => {
+it("flags the active edited batch so a second generation asks before replacing it", async () => {
   // docs/review/v1-review.md#h1-new-generation-replaces-an-active-review
   const tabId = "geography";
   const { result } = renderHook(() => useReviewDrafts());
   await act(async () => result.current.ensureTabLoaded(tabId));
   expect(result.current.getTabSnapshot(tabId).generationBlocked).toBe(false);
+  expect(result.current.getTabSnapshot(tabId).hasUnsentReview).toBe(false);
 
   const draft = createReview(studyPlanSchema.parse(plan), {
     sourceLabel: "Geography notes",
@@ -35,5 +36,6 @@ it.fails("protects the active edited batch from replacement by a second generati
 
   const snapshot = result.current.getTabSnapshot(tabId);
   expect(snapshot.review?.items[0]?.card.back).toBe(editedBack);
-  expect(snapshot.generationBlocked).toBe(true);
+  // Bloquear de vez prenderia a pessoa (não há como "encerrar" a revisão); o workspace pede confirmação.
+  expect(snapshot.hasUnsentReview).toBe(true);
 });

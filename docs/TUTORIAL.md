@@ -25,7 +25,7 @@ Pick a provider. Each card shows what it's good at and roughly what 100 material
 
 ![Choose your AI](screenshots/en/onboarding-ai.png)
 
-> 🔒 Your key is stored **only in this browser**. Each request sends it straight to the provider, and the server never stores or logs it. By default the key lasts only for the browser session. To keep it between sessions, turn on **Remember keys in this browser** in Settings.
+> 🔒 Your key is stored **only in this browser**. Each request passes it through Anki Studio's API to the provider, and the server never stores or logs it. By default the key lasts only for the browser session. To keep it between sessions, turn on **Remember keys in this browser** in Settings.
 
 ## 3. Connect Anki (one time only)
 
@@ -115,7 +115,7 @@ Anki Studio works in a mobile browser and can be installed as an app from the br
 The app is free. You pay your AI provider directly for what you use. With DeepSeek generating and Groq reviewing, that's about **$0.75 per 100 materials**. **Settings → AI → AI spending** shows an estimate per provider and month.
 
 **What leaves my computer?**
-Only the material you're turning into cards, sent to the AI provider you picked, plus the cards themselves when you export an `.apkg`. Your tabs, history and keys stay in your browser. If you want nothing to leave your machine, [run it locally](../README.md#run-it-on-your-computer) with Ollama.
+On the hosted site, each request goes through Anki Studio's API, which forwards it and keeps nothing. That covers your key, which is passed to the provider you picked, and the material you're turning into cards, together with any context a feature needs: existing card fronts to avoid duplicates, deck samples when turning decks into tabs, and your most-lapsed cards for Weak spots. Text for audio goes to the voice service, and an `.apkg` export sends the selected cards so the server can build the file. Your tabs, history and settings stay in your browser. If you want nothing to leave your machine, [run it locally](../README.md#run-it-on-your-computer) with Ollama.
 
 **Anki won't connect.**
 

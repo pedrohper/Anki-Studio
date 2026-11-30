@@ -1,5 +1,6 @@
 "use client";
 
+import { reviewDraftSchema } from "@/lib/schemas/review-draft";
 import { type Backup, backupSchema } from "@/lib/schemas/storage";
 import { type Tab, type TabExport, tabExportSchema } from "@/lib/schemas/tab";
 import { createId, nowIso } from "@/lib/shared/id";
@@ -8,9 +9,12 @@ import {
   addHistory,
   addKnownWords,
   getKnownWords,
+  getReviewDraft,
   listContexts,
   listHistory,
+  listReviewDrafts,
   listTabs,
+  saveReviewDraft,
   saveTab,
 } from "./db";
 
@@ -23,6 +27,7 @@ export async function exportBackup(): Promise<Backup> {
     contexts: await listContexts(),
     history: await listHistory(100_000),
     knownWords: await getKnownWords(),
+    reviewDrafts: await listReviewDrafts(),
   };
 }
 
@@ -41,6 +46,11 @@ export async function importBackup(raw: unknown): Promise<ImportSummary> {
   for (const entry of backup.contexts) if (await addContext(entry)) contexts++;
   await addHistory(backup.history);
   const knownWords = await addKnownWords(backup.knownWords);
+  // Rascunhos depois das abas; um rascunho já em andamento neste navegador vence o do backup.
+  for (const raw of backup.reviewDrafts) {
+    const draft = reviewDraftSchema.safeParse(raw);
+    if (draft.success && !(await getReviewDraft(draft.data.id))) await saveReviewDraft(draft.data);
+  }
   return { tabs: backup.tabs.length, contexts, history: backup.history.length, knownWords };
 }
 

@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2Icon } from "lucide-react";
 import { useId, useRef, useState } from "react";
-import { useLang, useLocale, useT } from "@/components/app/common/i18n-provider";
+import { useLang, useLocale, useSetLocale, useT } from "@/components/app/common/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -19,7 +19,6 @@ import * as db from "@/lib/client/db";
 import { downloadJson } from "@/lib/client/files";
 import { setProviderKey, updateSettings, useSettings } from "@/lib/client/settings";
 import { defaultVocabDeck } from "@/lib/default-tabs";
-import { changeLocale } from "@/lib/i18n/client";
 import { isLocale, LOCALE_NAMES, LOCALES } from "@/lib/i18n/core";
 import { PROVIDER_LIST } from "@/lib/llm/providers";
 import { AnkiSetupGuide } from "../anki/anki-setup-guide";
@@ -49,6 +48,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
   const t = useT();
   const lang = useLang();
   const locale = useLocale();
+  const setLocale = useSetLocale();
   const id = useId();
   const settings = useSettings();
   const queryClient = useQueryClient();
@@ -96,7 +96,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                 value={locale}
                 items={LOCALE_NAMES}
                 onValueChange={(value) => {
-                  if (isLocale(value) && value !== locale) changeLocale(value);
+                  if (isLocale(value) && value !== locale) setLocale(value);
                 }}
               >
                 <SelectTrigger aria-label={t("Idioma")} className="w-56" data-testid="language-select">
@@ -222,7 +222,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
 
             <Section
               title="Chaves dos provedores"
-              description="Ficam só neste navegador e vão direto para o provedor a cada pedido; o servidor não guarda nenhuma."
+              description="Ficam guardadas só neste navegador. A cada pedido, a chave passa pelo servidor do Anki Studio até o provedor, sem ser guardada."
             >
               <div className="grid gap-2">
                 {PROVIDER_LIST.filter((provider) => !provider.keyless).map((provider) => {

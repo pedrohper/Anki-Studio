@@ -197,3 +197,27 @@ the study content and any relevant context or deck samples. Voice synthesis
 sends the text to the selected speech service. APKG export sends the selected
 cards and media to Anki Studio to build the download.
 ```
+
+---
+
+## Status after consolidation (2026-11-30)
+
+| Finding | Status |
+| --- | --- |
+| H1 New generation replaces an active review | **Fixed.** `hasUnsentReview` in the draft snapshot. Manual generation asks for confirmation, and material sent from Home or Weak spots waits ("paused") instead of replacing the review. A full block was rejected because there is no "finish review" action, so it would trap the user. |
+| H2 Rate limits local to an instance | **Partly addressed** in `v1/core-prod` (pluggable store and IP header handling). **Action:** enable a Vercel WAF rate-limit rule at deploy time. |
+| M1 YouTube fetch policy | Backlog |
+| M2 Export limits vs. hosted payload cap | Backlog. Batch exports above about 4 MB. |
+| M3 Provider diagnostics forwarded | **Fixed.** Fixed message for provider 400 errors. |
+| M4 Language change reloads the page | **Fixed.** Live switch through the provider. The cookie keeps the choice for the next server render. |
+| M5 Async review and delivery keyed to old snapshots | Backlog |
+| M6 Backup omits review drafts | **Fixed.** Optional `reviewDrafts` in the backup. A draft already open in the browser wins on conflict. |
+| M7 Template matching changes text | **Fixed.** Most specific template first, own-property lookups and a 600-character input cap. |
+| M8 Edited card styles policy | Backlog |
+| L1 Language weights ignored | **Fixed.** |
+| L2 Invalid locale cookie | **Fixed.** |
+| L3 Render-time fallbacks | No change needed (no SSR use of `tc()`). |
+| L4 LLM directive scope | Backlog |
+| L5 Privacy docs | **Fixed** in README, TUTORIAL and the UI copy (the key passes through the API, which doesn't store it). |
+
+Every `it.fails` regression test is now a normal passing test.

@@ -90,7 +90,14 @@ export function TabWorkspace({
   onAutoDraftStatus: (draft: GenerationDraft, status: AutoDraft["status"] | "done") => void;
 }) {
   const t = useT();
-  const { review, recoverableDraft, loadState, syncStatus, hasPendingHistory, generationBlocked } = draftSnapshot;
+  const { review, recoverableDraft, loadState, syncStatus, hasPendingHistory, generationBlocked, hasUnsentReview } =
+    draftSnapshot;
+  /** Gerar de novo substitui a revisão aberta: com cards ainda não enviados, pede confirmação. */
+  const confirmReplaceReview = () =>
+    !hasUnsentReview ||
+    window.confirm(
+      t("Gerar de novo substitui a revisão aberta, e os cards que ainda não foram enviados serão perdidos. Continuar?"),
+    );
   const [editing, setEditing] = useState(false);
   const [promptOpen, setPromptOpen] = useState(false);
   const { data: anki } = useAnkiStatus();
@@ -220,9 +227,14 @@ export function TabWorkspace({
     ) {
       return;
     }
+    // Revisão aberta com cards não enviados: o material espera um clique para não apagar o trabalho.
+    if (hasUnsentReview) {
+      onAutoDraftStatus(autoDraft.draft, "paused");
+      return;
+    }
     startedDraft.current = autoDraft.draft;
     startGeneration({ draft: autoDraft.draft, automatic: true });
-  }, [autoDraft, generationBlocked, generationPending, startGeneration]);
+  }, [autoDraft, generationBlocked, generationPending, startGeneration, hasUnsentReview, onAutoDraftStatus]);
 
   const isGenerating = generationPending || autoDraft?.status === "running";
 
@@ -343,7 +355,7 @@ export function TabWorkspace({
           <Button
             variant="outline"
             disabled={isGenerating || generationBlocked}
-            onClick={() => startGeneration({ draft: autoDraft.draft, automatic: true })}
+            onClick={() => confirmReplaceReview() && startGeneration({ draft: autoDraft.draft, automatic: true })}
           >
             {t("Gerar cards deste material")}
           </Button>
@@ -360,7 +372,7 @@ export function TabWorkspace({
           <Button
             variant="outline"
             disabled={isGenerating || generationBlocked}
-            onClick={() => startGeneration({ draft: autoDraft.draft, automatic: true })}
+            onClick={() => confirmReplaceReview() && startGeneration({ draft: autoDraft.draft, automatic: true })}
           >
             {t("Tentar gerar novamente")}
           </Button>
@@ -378,7 +390,7 @@ export function TabWorkspace({
           tab={tab}
           isGenerating={isGenerating}
           onGenerate={(draft) => {
-            if (generationBlocked) return;
+            if (generationBlocked || !confirmReplaceReview()) return;
             startGeneration({ draft });
           }}
         />

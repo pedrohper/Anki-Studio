@@ -246,6 +246,14 @@ export async function saveReviewDraft(draft: ReviewDraft): Promise<void> {
   await store.put("reviewDrafts", value);
 }
 
+export async function listReviewDrafts(): Promise<ReviewDraft[]> {
+  const values = await (await backend()).getAll<unknown>("reviewDrafts");
+  return values.flatMap((value) => {
+    const parsed = reviewDraftSchema.safeParse(value);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
+
 export async function deleteReviewDraft(tabId: string): Promise<void> {
   await (await backend()).delete("reviewDrafts", tabId);
 }
