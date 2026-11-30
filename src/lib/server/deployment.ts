@@ -26,6 +26,9 @@ import { isIP } from "node:net";
  *   Opt-in: só ligue quando um proxy confiável (fronteira) sobrescreve esse
  *   header. Sem isto, nenhum header encaminhado é usado para identificar o
  *   cliente (o limite por cliente vira só o limite global).
+ *   Exceção: na Vercel (VERCEL definido pela própria plataforma) o padrão é
+ *   x-real-ip, que a borda da Vercel sempre sobrescreve com o IP que ela viu
+ *   (o visitante não consegue forjar). A variável, se definida, continua valendo.
  *
  * - ANKI_STUDIO_CLOUDFLARED_PATH=/usr/local/bin/cloudflared
  *   Caminho absoluto do cloudflared instalado pelo operador (opcional).
@@ -153,12 +156,22 @@ export function deploymentHealth(env: NodeJS.ProcessEnv = process.env): Deployme
 }
 
 /**
+ * Qual header encaminhado identifica o cliente: o declarado pelo operador ou,
+ * na Vercel, x-real-ip. Fora da Vercel, sem declaração, nenhum (fecha).
+ */
+export function trustedIpHeader(env: NodeJS.ProcessEnv = process.env): string | null {
+  const configured = env.ANKI_STUDIO_TRUSTED_IP_HEADER?.trim().toLowerCase();
+  if (configured) return configured;
+  return env.VERCEL ? "x-real-ip" : null;
+}
+
+/**
  * Identidade do cliente para limites de tentativa. Só lê um header encaminhado
  * quando o operador declarou qual header a fronteira confiável sobrescreve.
  * Sem isso, todos caem no mesmo balde ("untrusted") e vale só o limite global.
  */
 export function trustedClientId(request: Request, env: NodeJS.ProcessEnv = process.env): string | null {
-  const header = env.ANKI_STUDIO_TRUSTED_IP_HEADER?.trim().toLowerCase();
+  const header = trustedIpHeader(env);
   if (!header) return null;
   const value = request.headers.get(header);
   if (!value) return null;

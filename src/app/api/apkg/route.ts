@@ -8,9 +8,15 @@ import { sanitizeCardHtml } from "@/lib/server/sanitize";
 import { toAnkiTag } from "@/lib/shared/text";
 
 export const runtime = "nodejs";
+// Só CPU local (SQLite em wasm + zip), sem rede.
 export const maxDuration = 30;
 
-/** Teto do corpo (antes do parse) e da mídia somada depois de decodificada. */
+/**
+ * Teto do corpo (antes do parse) e da mídia somada depois de decodificada.
+ * Na Vercel a própria plataforma recusa corpos acima de 4,5 MB (413
+ * FUNCTION_PAYLOAD_TOO_LARGE, sem JSON) antes de a rota rodar; com o base64,
+ * isso dá ~3,3 MB de mídia, e a resposta também fica abaixo do teto de 4,5 MB.
+ */
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 const MAX_MEDIA_TOTAL_BYTES = 5 * 1024 * 1024;
 /** Política de mídia: só áudio e imagem comuns (nada de HTML, SVG ou executável). */
@@ -37,7 +43,7 @@ function decodeMedia(media: Array<{ filename: string; dataBase64: string }>) {
 /** Monta um .apkg para quem não está com o Anki aberto (ou usa o celular). */
 export async function POST(request: Request) {
   try {
-    guard(request, "files");
+    await guard(request, "files");
     const { deckName, cards, media, sourceLabel } = await readJson(request, apkgRequestSchema, {
       maxBytes: MAX_BODY_BYTES,
     });

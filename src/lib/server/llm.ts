@@ -5,6 +5,7 @@ import { type Locale, llmLanguageDirective } from "@/lib/i18n/core";
 import { requestLocale } from "@/lib/i18n/server";
 import { type ModelRef, PROVIDERS, type ProviderId } from "@/lib/llm/providers";
 import { parseJsonLoose } from "@/lib/shared/json";
+import { deadlineError, deadlineExpired, deadlineSignal } from "./deadline";
 import { getEnv, providerEnabled, serverKeyFor } from "./env";
 import { ApiError } from "./errors";
 import { recordUsage } from "./usage";
@@ -85,8 +86,14 @@ export interface CompleteJsonOptions<T extends ZodType> {
 export type CompleteJson = <T extends ZodType>(options: CompleteJsonOptions<T>) => Promise<z.output<T>>;
 
 type ChatParams = OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming;
+/** Opções por chamada repassadas ao SDK (hoje só o sinal do prazo da requisição). */
+type ChatCallOptions = { signal?: AbortSignal };
 type ChatClient = {
-  chat: { completions: { create: (params: ChatParams) => Promise<OpenAI.Chat.Completions.ChatCompletion> } };
+  chat: {
+    completions: {
+      create: (params: ChatParams, options?: ChatCallOptions) => Promise<OpenAI.Chat.Completions.ChatCompletion>;
+    };
+  };
 };
 
 function isGeminiModel(llm: Pick<ResolvedLlm, "provider" | "model">): boolean {
@@ -138,11 +145,11 @@ export function buildChatParams(
  * Cada provedor aceita um conjunto um pouco diferente de parâmetros. Se o
  * provedor recusar algum (erro 400 citando o parâmetro), tenta de novo sem ele.
  */
-export async function createWithFallbacks(client: ChatClient, initial: ChatParams) {
+export async function createWithFallbacks(client: ChatClient, initial: ChatParams, options?: ChatCallOptions) {
   let params = { ...initial };
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      return await client.chat.completions.create(params);
+      return await client.chat.completions.create(params, options);
     } catch (error) {
       if (!(error instanceof OpenAI.APIError) || error.status !== 400) throw error;
       const message = String(error.message).toLowerCase();
@@ -161,7 +168,7 @@ export async function createWithFallbacks(client: ChatClient, initial: ChatParam
       params = next;
     }
   }
-  return client.chat.completions.create(params);
+  return client.chat.completions.create(params, options);
 }
 
 /** Chama o modelo em modo JSON e valida a resposta com Zod. */
@@ -184,14 +191,18 @@ export const completeJson: CompleteJson = async ({
   // Às vezes o modelo devolve JSON cortado ou fora do formato: tenta uma segunda vez antes de desistir.
   let spentOnThinking = false;
   for (let attempt = 1; attempt <= 2; attempt++) {
+    // Na Vercel: prazo da rota vencido não começa outra chamada (ver deadline.ts).
+    if (deadlineExpired()) throw deadlineError();
     let content: string;
     try {
       // Na segunda tentativa, aumenta o limite: a causa mais comum de JSON inválido é resposta cortada.
       // Se o modelo gastou tudo "pensando" (resposta vazia), aumenta bem mais.
       const limit = attempt === 1 ? maxTokens : Math.max(maxTokens * 2, spentOnThinking ? 8_000 : 0);
+      const signal = deadlineSignal();
       const response = await createWithFallbacks(
         client,
         buildChatParams(llm, system + llmLanguageDirective(llm.locale ?? "pt"), user, temperature, limit),
+        signal ? { signal } : undefined,
       );
       content = response.choices[0]?.message?.content ?? "";
       recordUsage({
@@ -232,6 +243,8 @@ export const completeJson: CompleteJson = async ({
 
 export function toApiError(error: unknown, provider: ProviderId): ApiError {
   if (error instanceof ApiError) return error;
+  // O prazo da requisição (Vercel) abortou a chamada: mensagem clara em vez de "falha".
+  if (deadlineExpired()) return deadlineError();
   const name = PROVIDERS[provider].name;
   if (error instanceof OpenAI.APIConnectionTimeoutError) {
     return new ApiError(504, "A IA demorou demais para responder. Tente um material menor.", "llm_timeout");

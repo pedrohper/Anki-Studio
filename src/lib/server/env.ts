@@ -41,13 +41,40 @@ export type Env = z.infer<typeof envSchema>;
 
 let cached: Env | undefined;
 
+/** Variável vazia conta como não definida (ex.: "OLLAMA_BASE_URL=" copiado do exemplo). */
+function withoutEmpty(source: NodeJS.ProcessEnv): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (value !== undefined && value.trim() !== "") result[key] = value;
+  }
+  return result;
+}
+
+/**
+ * Lê e valida as variáveis. No modo private um valor inválido continua
+ * derrubando a rota (o operador precisa ver o erro). No site público (Vercel)
+ * falha segura: o valor inválido é trocado pelo padrão e só o NOME da variável
+ * vai para o log; todos os padrões são conservadores (nada de chave do servidor,
+ * Ollama ou proxy do Anki).
+ */
+export function parseEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const input = withoutEmpty(source);
+  const result = envSchema.safeParse(input);
+  if (result.success) return result.data;
+  if (isPrivateMode(source)) throw result.error;
+  const invalid = [...new Set(result.error.issues.map((issue) => String(issue.path[0])))];
+  console.warn(`[env] valor inválido ignorado, usando o padrão: ${invalid.join(", ")}`);
+  for (const key of invalid) delete input[key];
+  return envSchema.parse(input);
+}
+
 /**
  * Fora do modo private (public ou valor inválido) as flags de uso local são
  * ignoradas: nada de chaves do servidor, Ollama ou proxy do Anki.
  */
 export function getEnv(): Env {
   if (!cached) {
-    const parsed = envSchema.parse(process.env);
+    const parsed = parseEnv(process.env);
     cached = isPrivateMode()
       ? parsed
       : { ...parsed, ALLOW_SERVER_KEY: false, OLLAMA_ENABLED: false, ANKI_PROXY_ENABLED: false };
