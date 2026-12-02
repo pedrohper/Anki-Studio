@@ -1155,4 +1155,78 @@ export const ES: Record<string, string> = {
     "Crea tarjetas para Anki con tu propia clave de IA o ejecuta la app en tu equipo.",
   "Código aberto (MIT)": "Código abierto (MIT)",
   "Abas e histórico no seu navegador": "Pestañas e historial en tu navegador",
+  "Como você quer levar os cards para o Anki?": "¿Cómo quieres llevar las tarjetas a Anki?",
+  "O Anki Desktop não está conectado. Escolha um caminho: os dois funcionam.":
+    "Anki Desktop está desconectado. Elige cómo transferir tus tarjetas.",
+  "Anki conectado! Já dá para enviar.": "Anki está conectado. Ya puedes enviar tus tarjetas.",
+  "2 minutos, uma vez só. Depois os cards vão direto para os seus baralhos.":
+    "Dos minutos, una sola vez. Después las tarjetas van directamente a tus mazos.",
+  "Sem instalar nada: baixe o arquivo e abra no Anki (até no celular).":
+    "Descarga el archivo y ábrelo en Anki, incluso en el móvil.",
+  "O Chrome pode pedir permissão para acessar dispositivos da sua rede local. Clique em {allow}.":
+    "Chrome puede pedir permiso para acceder a dispositivos de tu red local. Pulsa {allow}.",
+  Permitir: "Permitir",
+  "Já instalei, verificar agora": "Ya lo instalé, comprobar ahora",
+  "Clique em Salvar. A mudança vale depois de reiniciar o Anki, que é o próximo passo.":
+    "Pulsa Guardar. El cambio se aplica al reiniciar Anki en el siguiente paso.",
+  "É só um exemplo: nada vai para o Anki. Gostou?": "¿Quieres probar con tu propio material?",
+  "Gerar com o meu material": "Generar con mi material",
+  "Escolha um modelo: a aba abre com um exemplo de revisão pronto, sem precisar de chave.":
+    "Elige una plantilla para abrir una revisión de ejemplo sin clave de API.",
+  "Dos meus baralhos do Anki": "Desde mis mazos de Anki",
+  "Explore o exemplo antes de transformar seus baralhos em abas.":
+    "Explora un ejemplo antes de convertir tus mazos en pestañas.",
+  "Para revisar hoje": "Pendientes de hoy",
+  "Abrir a aba": "Abrir pestaña",
+  "Seu progresso": "Tu progreso",
+  "Aba de destino": "Pestaña de destino",
+  "Escolher automaticamente": "Elegir automáticamente",
+  "Lembrar neste dispositivo": "Recordar en este dispositivo",
+  "Computador compartilhado? Desmarque: a chave some quando você fechar o navegador.":
+    "¿Ordenador compartido? Desmarca la casilla para borrar las claves al cerrar el navegador.",
+  "Chave salva só nesta sessão": "Clave guardada solo para esta sesión",
+  "Crie uma conta na DeepSeek": "Crea una cuenta en DeepSeek",
+  "Adicione US$ 2 de crédito (dá para centenas de materiais)": "Añade 2 USD de saldo (para cientos de materiales)",
+  "Crie a chave e copie para cá": "Crea tu clave y pégala aquí",
+  "Quer testar sem pagar? Gemini e Groq têm plano gratuito.":
+    "¿Quieres probar gratis? Gemini y Groq tienen planes gratuitos.",
+  "Usar {name}": "Usar {name}",
+  "Cole sua chave da {name} para continuar": "Pega tu clave de {name} para continuar",
+  "Falta só a chave da IA ({name})": "Añade tu clave de IA ({name})",
+  "Seus cards são gerados com a sua própria chave. Ela fica só neste navegador.":
+    "Usa tu propia clave para generar tarjetas. Se guarda solo en este navegador.",
+  "Ainda não tem chave? 3 passos": "¿Necesitas una clave? Sigue estos 3 pasos",
+  "DeepSeek + Groq: {cost} a cada 100 materiais (≈ 1 centavo por material).":
+    "DeepSeek + Groq cuesta {cost} por cada 100 materiales (≈ 1 centavo por material).",
+  "Escolher outro provedor": "Elegir otro proveedor",
+  "Detalhes de preço": "Detalles de precios",
+  "Ver o exemplo": "Ver ejemplo",
+  "Recomendado:": "Recomendado:",
+  "(≈ 1 centavo por material)": "(≈ 1 centavo por material)",
+  "Em uso": "En uso",
+  "Como conseguir a chave da DeepSeek": "Cómo conseguir una clave de DeepSeek",
+  "As abas prontas abrem com um exemplo de revisão para você explorar antes de configurar qualquer coisa.":
+    "Las plantillas se abren con una revisión de ejemplo que puedes explorar al instante.",
+  "Não consegui criar a aba.": "No se pudo crear la pestaña.",
+  "Apoie o projeto": "Apoya el proyecto",
+  "Apoie com Pix": "Apoya con Pix",
+  "O Anki Studio é gratuito e de código aberto. Qualquer valor ajuda a manter o projeto.":
+    "Anki Studio es gratis y de código abierto. Cualquier aporte ayuda a mantener el proyecto.",
+  "Chave Pix: {key}": "Clave Pix: {key}",
+  "Copiar chave Pix": "Copiar clave Pix",
+  "Exemplo de revisão": "Revisión de ejemplo",
+  "Exemplo pronto: explore à vontade": "Explora una revisión de ejemplo",
+  "Estes cards vieram de um material de exemplo e já passaram por um revisor. Aplique uma correção, desmarque um card ou edite. Nada é enviado e não precisa de chave.":
+    "Prueba a aplicar una corrección, desmarcar una tarjeta o editar el ejemplo. Puedes explorarlo sin clave de API.",
+  "Ver o material de exemplo": "Ver material de ejemplo",
+  "Fechar exemplo": "Cerrar ejemplo",
+  "Com um exemplo pronto": "Con una revisión de ejemplo",
+  "Escolha uma aba e veja um exemplo de revisão pronto, sem chave e sem cadastro. A chave da IA só é pedida quando você gerar os seus próprios cards.":
+    "Elige una pestaña para probar una revisión de ejemplo sin cuenta ni clave. Necesitarás una clave de IA para generar tus tarjetas.",
+  "Estudo geral": "Estudio general",
+  "Idioma i+1": "Idioma i+1",
+  "Aulas, PDFs, artigos e vídeos de qualquer matéria viram cards que ensinam.":
+    "Convierte clases, PDF, artículos y vídeos de cualquier materia en tarjetas.",
+  "Palavras novas viram frases com áudio e alerta de falso cognato.":
+    "Aprende palabras nuevas con frases, audio y avisos de falsos amigos.",
 };

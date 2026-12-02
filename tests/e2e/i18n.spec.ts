@@ -12,7 +12,8 @@ test.describe("navegador em inglês", () => {
     await expect(page.getByRole("heading", { name: "Your AI flashcard studio" })).toBeVisible();
     await page.getByRole("button", { name: "Skip setup" }).click();
 
-    await expect(page.getByTestId("greeting")).toContainText(/Good (morning|afternoon|evening)/);
+    await expect(page.getByTestId("sample-review")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "General study" })).toBeVisible();
     await expect(page.getByRole("button", { name: /General study/ })).toBeVisible();
 
     await page.getByRole("button", { name: "Settings" }).click();

@@ -247,6 +247,22 @@ export function createDefaultTabs(now = new Date().toISOString(), locale: Locale
   }));
 }
 
+/**
+ * Uma aba pronta isolada (estudo geral ou vocabulário), para o estado vazio da
+ * tela Início recriar a partir de um modelo. Se já existir aba com o mesmo id,
+ * quem chama decide: aqui só monta o objeto.
+ */
+export function createTemplateTab(
+  kind: "general" | "vocab",
+  locale: Locale = "pt",
+  now = new Date().toISOString(),
+): Tab {
+  const [general, vocab] = createDefaultTabs(now, locale);
+  const tab = kind === "general" ? general : vocab;
+  if (!tab) throw new Error("Modelo de aba ausente.");
+  return tab;
+}
+
 /** Valores iniciais do formulário de nova aba. */
 export const EMPTY_TAB_SETTINGS: TabSettings = {
   name: "",

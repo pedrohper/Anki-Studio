@@ -60,31 +60,36 @@ test("captura do onboarding", async ({ page }) => {
   await page.goto("/");
   await hideToasts(page);
   await page.getByTestId("onboarding-next").click();
-  await page.getByRole("radio", { name: /OpenRouter/ }).click();
-  await page.getByLabel("Chave de OpenRouter").fill("sk-or-teste");
-  await page.getByRole("button", { name: "Testar" }).click();
-  await expect(page.getByText(/Saldo:/)).toBeVisible();
-  await page.getByText("Revisar os cards com um segundo modelo").click();
-  await page.waitForTimeout(700);
-  await page.screenshot({ path: "docs/screenshots/onboarding-chave.png" });
+  await page.getByRole("radio", { name: /Estudo geral/ }).click();
   await page.getByTestId("onboarding-next").click();
+  await expect(page.getByTestId("sample-review")).toBeVisible();
+  await page.getByRole("button", { name: "Gerar com o meu material" }).click();
+  await page.getByLabel("Material de estudo").fill("A concentração de solutos altera a passagem de água por osmose.");
+  await page.getByTestId("generate").click();
+  const key = page.getByTestId("inline-key-card");
+  await expect(key).toBeVisible();
+  await key.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "docs/screenshots/onboarding-chave.png", animations: "disabled" });
+
+  await page.getByRole("button", { name: "Configurações" }).click();
+  await page.getByRole("button", { name: "Abrir o guia de configuração" }).click();
+  for (let step = 0; step < 2; step++) await page.getByTestId("onboarding-next").click();
   await expect(page.getByTestId("onboarding-anki-status")).toContainText("Anki conectado");
-  await page.waitForTimeout(700);
-  await page.screenshot({ path: "docs/screenshots/onboarding-anki.png" });
+  await page.screenshot({ path: "docs/screenshots/onboarding-anki.png", animations: "disabled" });
 });
 
 test("captura do onboarding sem Anki", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1000 });
-  await mockBackend(page, { onboarding: true, serverKey: true });
-  await page.route("**/api/anki", (route) =>
-    route.fulfill({ status: 503, json: { error: { message: "Anki fechado" } } }),
-  );
+  await mockBackend(page, { anki: false });
   await page.goto("/");
-  await page.getByTestId("onboarding-next").click();
-  await page.getByTestId("onboarding-next").click();
-  await expect(page.getByTestId("onboarding-anki-status")).toContainText("Procurando o Anki");
-  await page.waitForTimeout(700);
-  await page.screenshot({ path: "docs/screenshots/onboarding-anki-guia.png" });
+  await openTab(page, "Estudo geral");
+  await page.getByLabel("Material de estudo").fill("A concentração de solutos altera a passagem de água por osmose.");
+  await page.getByTestId("generate").click();
+  await page.getByTestId("send-to-anki").click();
+  const sheet = page.getByTestId("anki-send-sheet");
+  await sheet.getByRole("button", { name: "Conectar o Anki (2 min)" }).click();
+  await expect(sheet.getByTestId("local-network-callout")).toBeVisible();
+  await page.screenshot({ path: "docs/screenshots/onboarding-anki-guia.png", animations: "disabled" });
 });
 
 test("captura da revisão com segundo modelo", async ({ page }) => {

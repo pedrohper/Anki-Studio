@@ -46,7 +46,6 @@ export function ProviderFacts({ provider }: { provider: ProviderId }) {
           {info.costTier > 0 && info.costPer100 !== "depende do modelo" && (
             <span className="text-muted-foreground"> {t("a cada 100 materiais")}</span>
           )}
-          <span className="block text-muted-foreground text-xs">{t(info.priceDetail)}</span>
         </dd>
         {info.freeTier && (
           <>
@@ -55,17 +54,26 @@ export function ProviderFacts({ provider }: { provider: ProviderId }) {
           </>
         )}
       </dl>
-      <p className="flex flex-wrap items-center gap-x-2 text-muted-foreground text-xs">
-        {t("Preços de {date}; podem mudar.", { date: t(PRICES_CHECKED_AT) })}
-        <a
-          className="inline-flex items-center gap-1 text-primary hover:underline"
-          href={info.pricingUrl}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {t("Ver preços oficiais")} <ExternalLinkIcon className="size-3" />
-        </a>
-      </p>
+      {/* Preço por milhão de tokens não diz nada para quem estuda: fica atrás de "Detalhes". */}
+      <details className="group text-xs">
+        <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+          {t("Detalhes de preço")}
+        </summary>
+        <div className="mt-2 grid gap-1.5">
+          <span className="text-muted-foreground">{t(info.priceDetail)}</span>
+          <p className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
+            {t("Preços de {date}; podem mudar.", { date: t(PRICES_CHECKED_AT) })}
+            <a
+              className="inline-flex items-center gap-1 text-primary hover:underline"
+              href={info.pricingUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t("Ver preços oficiais")} <ExternalLinkIcon className="size-3" />
+            </a>
+          </p>
+        </div>
+      </details>
     </div>
   );
 }

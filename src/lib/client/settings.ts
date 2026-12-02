@@ -6,13 +6,15 @@ import { DEFAULT_GENERATOR, modelRefSchema, type ProviderId, providerIdSchema } 
 import { type KeyedTtsProviderId, ttsProviderIdSchema } from "@/lib/tts/voices";
 
 /**
- * Preferências do visitante. A opção "lembrar neste navegador" vem desligada
- * por padrão: chaves de IA, voz (TTS) e AnkiConnect ficam apenas na
- * `sessionStorage` e somem ao fechar a aba; só vão para `localStorage` se a
- * pessoa ativar explicitamente `rememberKey`.
+ * Preferências do visitante. A opção "lembrar neste dispositivo" vem ligada
+ * para quem chega agora (computador pessoal é o caso comum, e perder a chave a
+ * cada sessão fazia a pessoa desistir no dia seguinte). Quem desmarca (ex.:
+ * computador compartilhado) guarda as chaves de IA, voz (TTS) e AnkiConnect só
+ * na `sessionStorage`, que some ao fechar a aba. Quem já tinha configurações
+ * salvas mantém a escolha que estava gravada.
  */
 
-export const DEFAULT_REMEMBER_KEY = false;
+export const DEFAULT_REMEMBER_KEY = true;
 
 const settingsSchema = z.object({
   /** Legado (só DeepSeek). Migrado para providerKeys. */
@@ -36,6 +38,13 @@ const settingsSchema = z.object({
   userName: z.string().max(40).default(""),
   /** Onboarding concluído (ou pulado) neste navegador. */
   onboardingDone: z.boolean().default(false),
+  /**
+   * Já passou pelo onboarding alguma vez. Na primeira vez o guia é curto
+   * (boas-vindas e primeira aba); reaberto pelas Configurações, é o completo.
+   */
+  onboardingSeen: z.boolean().default(false),
+  /** Já salvou alguma chave de IA: sem chave na volta, mostra o cartão de reentrada. */
+  hadAiKey: z.boolean().default(false),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
@@ -76,15 +85,29 @@ function load(): Settings {
   loaded = true;
   try {
     const raw = safeGet(() => localStorage, STORAGE_KEY);
-    const parsed = settingsSchema.parse(raw ? JSON.parse(raw) : {});
+    // Configurações antigas sem preferência gravada usavam a sessão por padrão.
+    const parsed = settingsSchema.parse(raw ? { rememberKey: false, ...JSON.parse(raw) } : {});
     const session = readSessionKeys();
-    const providerKeys = parsed.rememberKey ? parsed.providerKeys : session.providerKeys;
-    const ttsKeys = parsed.rememberKey ? parsed.ttsKeys : session.ttsKeys;
-    const ankiKey = parsed.rememberKey ? parsed.ankiKey : session.ankiKey || parsed.ankiKey;
+    // Lembrando: o disco manda, mas chaves que só estavam na sessão (ex.: visita sem
+    // configurações gravadas) não se perdem e passam a ser lembradas no próximo salvamento.
+    const providerKeys = parsed.rememberKey
+      ? { ...session.providerKeys, ...parsed.providerKeys }
+      : session.providerKeys;
+    const ttsKeys = parsed.rememberKey ? { ...session.ttsKeys, ...parsed.ttsKeys } : session.ttsKeys;
+    const ankiKey = parsed.rememberKey ? parsed.ankiKey || session.ankiKey : session.ankiKey || parsed.ankiKey;
     // Migração da primeira versão, que só tinha a chave da DeepSeek.
-    const legacy = parsed.rememberKey ? parsed.apiKey : (safeGet(() => sessionStorage, LEGACY_SESSION_KEY) ?? "");
+    const legacy = (parsed.rememberKey && parsed.apiKey) || (safeGet(() => sessionStorage, LEGACY_SESSION_KEY) ?? "");
     if (legacy && !providerKeys.deepseek) providerKeys.deepseek = legacy;
-    current = { ...parsed, apiKey: "", providerKeys, ttsKeys, ankiKey };
+    current = {
+      ...parsed,
+      apiKey: "",
+      providerKeys,
+      ttsKeys,
+      ankiKey,
+      // Quem concluiu o onboarding antes desta versão já "viu" o guia.
+      onboardingSeen: parsed.onboardingSeen || parsed.onboardingDone,
+      hadAiKey: parsed.hadAiKey || Object.keys(providerKeys).length > 0,
+    };
 
     // Se `rememberKey` estiver desligado mas houver chaves antigas gravadas no
     // localStorage (ex.: versão anterior de `ankiKey`), limpa do disco imediatamente.
@@ -164,7 +187,7 @@ export function setProviderKey(provider: ProviderId, key: string) {
   const providerKeys = { ...load().providerKeys };
   if (key.trim()) providerKeys[provider] = key.trim();
   else delete providerKeys[provider];
-  updateSettings({ providerKeys });
+  updateSettings(key.trim() ? { providerKeys, hadAiKey: true } : { providerKeys });
 }
 
 export function keyFor(provider: ProviderId): string {

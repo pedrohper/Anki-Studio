@@ -155,7 +155,7 @@ test("valida a edição, baixa o pacote com o Anki fechado e registra o lote uma
   await expect(exportButton).toBeDisabled();
   await cloze.getByLabel("Frente do card").fill("O gradiente é {{c1::(fx, fy)}}.");
   await cloze.getByLabel("Concluir edição").click();
-  await expect(page.getByTestId("send-to-anki")).toBeDisabled();
+  await expect(page.getByTestId("send-to-anki")).toBeEnabled();
 
   for (let attempt = 0; attempt < 2; attempt++) {
     const [download] = await Promise.all([page.waitForEvent("download"), exportButton.click()]);

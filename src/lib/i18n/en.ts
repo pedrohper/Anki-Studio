@@ -1138,4 +1138,78 @@ export const EN: Record<string, string> = {
     "Make Anki cards with your own AI key or run the app on your computer.",
   "Código aberto (MIT)": "Open source (MIT)",
   "Abas e histórico no seu navegador": "Tabs and history in your browser",
+  "Como você quer levar os cards para o Anki?": "How do you want to get your cards into Anki?",
+  "O Anki Desktop não está conectado. Escolha um caminho: os dois funcionam.":
+    "Anki Desktop is disconnected. Choose how to transfer your cards.",
+  "Anki conectado! Já dá para enviar.": "Anki is connected. You can send your cards now.",
+  "2 minutos, uma vez só. Depois os cards vão direto para os seus baralhos.":
+    "Two minutes, one time. Then cards go straight to your decks.",
+  "Sem instalar nada: baixe o arquivo e abra no Anki (até no celular).":
+    "Download the file and open it in Anki, including on your phone.",
+  "O Chrome pode pedir permissão para acessar dispositivos da sua rede local. Clique em {allow}.":
+    "Chrome may ask to access devices on your local network. Click {allow}.",
+  Permitir: "Allow",
+  "Já instalei, verificar agora": "I've installed it, check now",
+  "Clique em Salvar. A mudança vale depois de reiniciar o Anki, que é o próximo passo.":
+    "Click Save. The change takes effect when you restart Anki in the next step.",
+  "É só um exemplo: nada vai para o Anki. Gostou?": "Ready to try it with your own material?",
+  "Gerar com o meu material": "Generate with my material",
+  "Escolha um modelo: a aba abre com um exemplo de revisão pronto, sem precisar de chave.":
+    "Choose a template to open a sample review without an API key.",
+  "Dos meus baralhos do Anki": "From my Anki decks",
+  "Explore o exemplo antes de transformar seus baralhos em abas.":
+    "Explore a sample before turning your decks into tabs.",
+  "Para revisar hoje": "Due today",
+  "Abrir a aba": "Open tab",
+  "Seu progresso": "Your progress",
+  "Aba de destino": "Destination tab",
+  "Escolher automaticamente": "Choose automatically",
+  "Lembrar neste dispositivo": "Remember on this device",
+  "Computador compartilhado? Desmarque: a chave some quando você fechar o navegador.":
+    "On a shared computer? Uncheck to clear keys when the browser closes.",
+  "Chave salva só nesta sessão": "Key saved for this session only",
+  "Crie uma conta na DeepSeek": "Create a DeepSeek account",
+  "Adicione US$ 2 de crédito (dá para centenas de materiais)": "Add $2 in credit (enough for hundreds of materials)",
+  "Crie a chave e copie para cá": "Create your key and paste it here",
+  "Quer testar sem pagar? Gemini e Groq têm plano gratuito.":
+    "Want to try it for free? Gemini and Groq offer free tiers.",
+  "Usar {name}": "Use {name}",
+  "Cole sua chave da {name} para continuar": "Paste your {name} key to continue",
+  "Falta só a chave da IA ({name})": "Add your AI key ({name})",
+  "Seus cards são gerados com a sua própria chave. Ela fica só neste navegador.":
+    "Use your own key to generate cards. The key is stored only in this browser.",
+  "Ainda não tem chave? 3 passos": "Need a key? Follow these 3 steps",
+  "DeepSeek + Groq: {cost} a cada 100 materiais (≈ 1 centavo por material).":
+    "DeepSeek + Groq costs {cost} per 100 materials (≈ 1 cent each).",
+  "Escolher outro provedor": "Choose another provider",
+  "Detalhes de preço": "Pricing details",
+  "Ver o exemplo": "Open sample review",
+  "Recomendado:": "Recommended:",
+  "(≈ 1 centavo por material)": "(≈ 1 cent per material)",
+  "Em uso": "In use",
+  "Como conseguir a chave da DeepSeek": "How to get a DeepSeek key",
+  "As abas prontas abrem com um exemplo de revisão para você explorar antes de configurar qualquer coisa.":
+    "Templates open with a sample review you can explore right away.",
+  "Não consegui criar a aba.": "Couldn’t create the tab.",
+  "Apoie o projeto": "Support the project",
+  "Apoie com Pix": "Support via Pix",
+  "O Anki Studio é gratuito e de código aberto. Qualquer valor ajuda a manter o projeto.":
+    "Anki Studio is free and open source. Any contribution helps keep it going.",
+  "Chave Pix: {key}": "Pix key: {key}",
+  "Copiar chave Pix": "Copy Pix key",
+  "Exemplo de revisão": "Sample review",
+  "Exemplo pronto: explore à vontade": "Try a sample review",
+  "Estes cards vieram de um material de exemplo e já passaram por um revisor. Aplique uma correção, desmarque um card ou edite. Nada é enviado e não precisa de chave.":
+    "Try applying a reviewer fix, deselecting a card, or editing the sample. You can explore without an API key.",
+  "Ver o material de exemplo": "View sample material",
+  "Fechar exemplo": "Close sample",
+  "Com um exemplo pronto": "With a sample review",
+  "Escolha uma aba e veja um exemplo de revisão pronto, sem chave e sem cadastro. A chave da IA só é pedida quando você gerar os seus próprios cards.":
+    "Pick a tab to try a sample review without an account or key. You’ll need an AI key when you generate your own cards.",
+  "Estudo geral": "General study",
+  "Idioma i+1": "Language i+1",
+  "Aulas, PDFs, artigos e vídeos de qualquer matéria viram cards que ensinam.":
+    "Turn lectures, PDFs, articles, and videos on any subject into flashcards.",
+  "Palavras novas viram frases com áudio e alerta de falso cognato.":
+    "Learn new words in sentences with audio and false-friend warnings.",
 };
