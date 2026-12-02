@@ -1212,4 +1212,19 @@ export const EN: Record<string, string> = {
     "Turn lectures, PDFs, articles, and videos on any subject into flashcards.",
   "Palavras novas viram frases com áudio e alerta de falso cognato.":
     "Learn new words in sentences with audio and false-friend warnings.",
+  // Mensagens do servidor do plano Pro
+  "Entre na sua conta com um e-mail verificado para continuar.": "Sign in with a verified email to continue.",
+  "Seus créditos acabaram. Use a sua própria chave ou assine o Pro.":
+    "You're out of credits. Use your own API key or subscribe to Pro.",
+  "O plano Pro está indisponível no momento. Tente de novo mais tarde.":
+    "The Pro plan is unavailable right now. Try again later.",
+  "A IA do plano Pro está pausada por hoje. Use a sua própria chave ou tente amanhã.":
+    "Pro AI is paused for today. Use your own API key or try again tomorrow.",
+  "Já existe uma assinatura ou um pagamento em processamento.":
+    "You already have a subscription or a payment in progress.",
+  "Nenhuma assinatura foi encontrada nesta conta.": "No subscription was found on this account.",
+  "Não consegui falar com a Paddle. Tente de novo em instantes.": "Couldn't reach Paddle. Try again in a moment.",
+  "A assinatura ainda está sendo sincronizada. Tente de novo em instantes.":
+    "Your subscription is still syncing. Try again in a moment.",
+  "Assinatura do webhook inválida.": "Invalid webhook signature.",
 };

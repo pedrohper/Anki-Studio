@@ -44,7 +44,16 @@ function Section({ title, description, children }: { title: string; description?
   );
 }
 
-export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function SettingsDialog({
+  open,
+  onOpenChange,
+  initialTab = "geral",
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Sub-aba aberta ao abrir o diálogo (ex.: "ia" quando o upgrade sugere usar a própria chave). */
+  initialTab?: string;
+}) {
   const t = useT();
   const lang = useLang();
   const locale = useLocale();
@@ -80,7 +89,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
         </DialogHeader>
 
         {/* Sub-abas: o menu ficou grande demais para uma página só. */}
-        <Tabs defaultValue="geral" className="gap-4">
+        <Tabs key={initialTab} defaultValue={initialTab} className="gap-4">
           <TabsList className="sticky top-0 z-10 w-full">
             <TabsTrigger value="geral">{t("Geral")}</TabsTrigger>
             <TabsTrigger value="ia">{t("IA")}</TabsTrigger>

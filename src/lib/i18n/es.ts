@@ -1229,4 +1229,20 @@ export const ES: Record<string, string> = {
     "Convierte clases, PDF, artículos y vídeos de cualquier materia en tarjetas.",
   "Palavras novas viram frases com áudio e alerta de falso cognato.":
     "Aprende palabras nuevas con frases, audio y avisos de falsos amigos.",
+  // Mensagens do servidor do plano Pro
+  "Entre na sua conta com um e-mail verificado para continuar.":
+    "Inicia sesión con un correo verificado para continuar.",
+  "Seus créditos acabaram. Use a sua própria chave ou assine o Pro.":
+    "Te quedaste sin créditos. Usa tu propia clave de API o suscríbete a Pro.",
+  "O plano Pro está indisponível no momento. Tente de novo mais tarde.":
+    "El plan Pro no está disponible ahora. Inténtalo de nuevo más tarde.",
+  "A IA do plano Pro está pausada por hoje. Use a sua própria chave ou tente amanhã.":
+    "La IA del plan Pro está en pausa por hoy. Usa tu propia clave de API o inténtalo mañana.",
+  "Já existe uma assinatura ou um pagamento em processamento.": "Ya tienes una suscripción o un pago en proceso.",
+  "Nenhuma assinatura foi encontrada nesta conta.": "No se encontró ninguna suscripción en esta cuenta.",
+  "Não consegui falar com a Paddle. Tente de novo em instantes.":
+    "No pude contactar con Paddle. Inténtalo de nuevo en un momento.",
+  "A assinatura ainda está sendo sincronizada. Tente de novo em instantes.":
+    "Tu suscripción todavía se está sincronizando. Inténtalo de nuevo en un momento.",
+  "Assinatura do webhook inválida.": "Firma del webhook no válida.",
 };

@@ -1244,4 +1244,21 @@ export const DE: Record<string, string> = {
     "Erstelle Lernkarten aus Vorlesungen, PDFs, Artikeln und Videos zu jedem Fach.",
   "Palavras novas viram frases com áudio e alerta de falso cognato.":
     "Lerne neue Wörter in Sätzen mit Audio und Hinweisen auf falsche Freunde.",
+  // Mensagens do servidor do plano Pro
+  "Entre na sua conta com um e-mail verificado para continuar.":
+    "Melde dich mit einer bestätigten E-Mail-Adresse an, um fortzufahren.",
+  "Seus créditos acabaram. Use a sua própria chave ou assine o Pro.":
+    "Deine Credits sind aufgebraucht. Nutze deinen eigenen API-Schlüssel oder abonniere Pro.",
+  "O plano Pro está indisponível no momento. Tente de novo mais tarde.":
+    "Der Pro-Tarif ist gerade nicht verfügbar. Versuche es später erneut.",
+  "A IA do plano Pro está pausada por hoje. Use a sua própria chave ou tente amanhã.":
+    "Die Pro-KI ist für heute pausiert. Nutze deinen eigenen API-Schlüssel oder versuche es morgen erneut.",
+  "Já existe uma assinatura ou um pagamento em processamento.":
+    "Du hast bereits ein Abo oder eine Zahlung in Bearbeitung.",
+  "Nenhuma assinatura foi encontrada nesta conta.": "Für dieses Konto wurde kein Abo gefunden.",
+  "Não consegui falar com a Paddle. Tente de novo em instantes.":
+    "Paddle ist nicht erreichbar. Versuche es gleich noch einmal.",
+  "A assinatura ainda está sendo sincronizada. Tente de novo em instantes.":
+    "Dein Abo wird noch synchronisiert. Versuche es gleich noch einmal.",
+  "Assinatura do webhook inválida.": "Ungültige Webhook-Signatur.",
 };

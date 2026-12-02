@@ -29,6 +29,8 @@ import { cn } from "@/lib/utils";
 import { AnkiConnectDialog } from "./anki/anki-connect-dialog";
 import { AnkiStatus } from "./anki/anki-status";
 import { DeckImportDialog } from "./anki/deck-import-dialog";
+import { AccountMenu } from "./billing/account-menu";
+import { BillingProvider } from "./billing/upgrade-dialog";
 import type { GenerationDraft } from "./cards/material-input";
 import { CopyButton } from "./common/copy-button";
 import { Logo } from "./common/logo";
@@ -69,6 +71,7 @@ export function Studio() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState("geral");
   /** Passo a passo de como instalar o AnkiConnect. */
   const [ankiHelpOpen, setAnkiHelpOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -164,278 +167,293 @@ export function Studio() {
     }
   }
 
+  function openSettings(tab = "geral") {
+    setSettingsTab(tab);
+    setSettingsOpen(true);
+  }
+
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4">
-          <Logo />
-          <div className="ml-auto flex items-center gap-1">
-            <AnkiStatus onOpenHelp={() => setAnkiHelpOpen(true)} />
-            <Button variant="ghost" size="icon" aria-label={t("Histórico")} onClick={() => setHistoryOpen(true)}>
-              <HistoryIcon />
-            </Button>
-            <Button variant="ghost" size="icon" aria-label={t("Configurações")} onClick={() => setSettingsOpen(true)}>
-              <SettingsIcon />
-            </Button>
-            <ThemeToggle />
-          </div>
-        </div>
-      </header>
-
-      <div className="mx-auto grid w-full max-w-7xl flex-1 gap-6 px-4 py-6 md:grid-cols-[15rem_1fr]">
-        <nav aria-label={t("Abas de estudo")} className="min-w-0 md:sticky md:top-20 md:self-start">
-          <ul className="mb-1 flex gap-1 overflow-x-auto md:mb-4 md:flex-col md:overflow-visible">
-            {[
-              { id: HOME, label: t("Início"), icon: HomeIcon },
-              { id: WEAK, label: t("Pontos fracos"), icon: TargetIcon },
-              { id: ACHIEVEMENTS, label: t("Conquistas"), icon: TrophyIcon },
-            ].map((item) => (
-              <li key={item.id} className="shrink-0">
-                <button
-                  type="button"
-                  onClick={() => selectTab(item.id)}
-                  aria-current={activeId === item.id ? "page" : undefined}
-                  className={cn(
-                    "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors",
-                    activeId === item.id
-                      ? "bg-secondary font-medium"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                  )}
-                >
-                  <item.icon className="size-4" /> {item.label}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="mb-2 hidden items-center justify-between px-2 md:flex">
-            <span className="font-medium text-muted-foreground text-xs uppercase tracking-wide">{t("Suas abas")}</span>
-          </div>
-          <ul className="flex gap-1 overflow-x-auto pb-2 md:flex-col md:overflow-visible md:pb-0">
-            {isPending && (
-              <li>
-                <Skeleton className="h-9 w-40 md:w-full" />
-              </li>
-            )}
-            {tabs?.map((tab) => (
-              <li key={tab.id} className="shrink-0">
-                <button
-                  type="button"
-                  onClick={() => selectTab(tab.id)}
-                  aria-current={tab.id === activeId ? "page" : undefined}
-                  className={cn(
-                    "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors",
-                    tab.id === activeId
-                      ? "bg-secondary font-medium"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                  )}
-                >
-                  <span aria-hidden>{tab.emoji}</span>
-                  <span className="truncate">{tab.name}</span>
-                  {drafts.hasTabActivity(tab.id) && (
-                    <span
-                      className="ml-auto size-1.5 shrink-0 rounded-full bg-primary"
-                      title={t("Revisão em andamento")}
-                    />
-                  )}
-                </button>
-              </li>
-            ))}
-            <li className="shrink-0">
-              <Button
-                variant="ghost"
-                className="w-full justify-start text-muted-foreground"
-                onClick={() => setCreating(true)}
-              >
-                <PlusIcon /> {t("Nova aba")}
+    // Plano Pro (modo hosted): diálogo de login/upgrade disparado por 401/402. Fora do hosted não aparece.
+    <BillingProvider onOpenSettings={() => openSettings("ia")}>
+      <div className="flex min-h-screen flex-col">
+        <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
+          <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4">
+            <Logo />
+            <div className="ml-auto flex items-center gap-1">
+              <AnkiStatus onOpenHelp={() => setAnkiHelpOpen(true)} />
+              <AccountMenu />
+              <Button variant="ghost" size="icon" aria-label={t("Histórico")} onClick={() => setHistoryOpen(true)}>
+                <HistoryIcon />
               </Button>
-            </li>
-            <li className="shrink-0">
-              <Button
-                variant="ghost"
-                className="w-full justify-start text-muted-foreground"
-                onClick={() => importInput.current?.click()}
-              >
-                <UploadIcon /> {t("Importar aba")}
+              <Button variant="ghost" size="icon" aria-label={t("Configurações")} onClick={() => openSettings()}>
+                <SettingsIcon />
               </Button>
-            </li>
-            <li className="shrink-0">
-              <Button
-                variant="ghost"
-                className="w-full justify-start text-muted-foreground"
-                onClick={() => setImportingDecks(true)}
-              >
-                <LayersIcon /> {t("Baralhos do Anki")}
-              </Button>
-            </li>
-          </ul>
-          <input
-            ref={importInput}
-            type="file"
-            accept=".json,application/json"
-            className="hidden"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void importTabFile(file);
-              event.target.value = "";
-            }}
-          />
-        </nav>
-
-        <main className="grid min-w-0 content-start gap-6">
-          {tabsFailed && !tabs ? (
-            <Alert variant="destructive">
-              <AlertTitle>{t("Não consegui carregar suas abas")}</AlertTitle>
-              <AlertDescription>{t("Tente acessar o armazenamento novamente.")}</AlertDescription>
-              <AlertAction>
-                <Button variant="outline" size="sm" onClick={() => void refetchTabs()}>
-                  {t("Tentar novamente")}
-                </Button>
-              </AlertAction>
-            </Alert>
-          ) : activeId === HOME ? (
-            <HomeView
-              onOpenTab={selectTab}
-              onRouted={sendToTab}
-              onOpenWeakSpots={() => selectTab(WEAK)}
-              onOpenAchievements={() => selectTab(ACHIEVEMENTS)}
-              onOpenAnkiHelp={() => setAnkiHelpOpen(true)}
-              onImportDecks={() => setImportingDecks(true)}
-              onOpenSettings={() => setSettingsOpen(true)}
-              onStartTemplate={(kind) => void startTemplate(kind)}
-            />
-          ) : activeId === WEAK ? (
-            <WeakSpotsView onReinforce={sendToTab} />
-          ) : activeId === ACHIEVEMENTS ? (
-            <AchievementsView />
-          ) : activeTab ? (
-            <TabWorkspace
-              key={activeTab.id}
-              tab={activeTab}
-              draftSnapshot={drafts.getTabSnapshot(activeTab.id)}
-              onReviewChange={(updater) => drafts.changeReview(activeTab.id, updater)}
-              onRetryLoadDraft={() => drafts.retryLoadDraft(activeTab.id)}
-              onResumeDraft={() => {
-                const currentAuto = autoDrafts[activeTab.id];
-                if (currentAuto?.status === "queued") {
-                  setAutoDrafts((current) => ({
-                    ...current,
-                    [activeTab.id]: { draft: currentAuto.draft, status: "paused" },
-                  }));
-                }
-                drafts.resumeDraft(activeTab.id);
-              }}
-              onDiscardDraft={() => {
-                drafts.discardDraft(activeTab.id);
-              }}
-              onRetrySyncDraft={() => drafts.retrySync(activeTab.id)}
-              onPrepareTabRemoval={() => drafts.prepareTabRemoval(activeTab.id)}
-              onFinalizeTabRemoval={() => {
-                drafts.finalizeTabRemoval(activeTab.id);
-                selectTab(HOME);
-              }}
-              onTabCreated={(tab: Tab) => selectTab(tab.id)}
-              autoDraft={autoDrafts[activeTab.id]}
-              showSample={sample?.tabId === activeTab.id}
-              returningVisit={returningVisit}
-              onDismissSample={() => setSample((current) => (current?.tabId === activeTab.id ? null : current))}
-              onImportSampleDecks={sample?.fromDecks ? () => setImportingDecks(true) : undefined}
-              onAutoDraftStatus={(draft, status) =>
-                setAutoDrafts((current) =>
-                  current[activeTab.id]?.draft === draft
-                    ? { ...current, [activeTab.id]: status === "done" ? undefined : { draft, status } }
-                    : current,
-                )
-              }
-            />
-          ) : (
-            !isPending && (
-              <div className="grid place-items-center gap-3 rounded-xl border border-dashed p-12 text-center">
-                <p className="font-medium">{t("Nenhuma aba ainda")}</p>
-                <Button onClick={() => setCreating(true)}>
-                  <PlusIcon /> {t("Criar a primeira aba")}
-                </Button>
-              </div>
-            )
-          )}
-        </main>
-      </div>
-
-      <footer className="border-t py-5 text-muted-foreground text-xs">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4">
-          <span>
-            Anki Studio · {t("feito por")} <span className="text-foreground">{SITE_LINKS.author}</span> ·{" "}
-            {t("código aberto (MIT)")}
-          </span>
-          <nav aria-label={t("Links do autor")} className="flex items-center gap-4">
-            <a
-              className="hover:text-foreground hover:underline"
-              href={SITE_LINKS.github}
-              target="_blank"
-              rel="noreferrer"
-            >
-              GitHub
-            </a>
-            <a
-              className="hover:text-foreground hover:underline"
-              href={SITE_LINKS.linkedin}
-              target="_blank"
-              rel="noreferrer"
-            >
-              LinkedIn
-            </a>
-            <a
-              className="hover:text-foreground hover:underline"
-              href={SITE_LINKS.repo}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {t("Código-fonte")}
-            </a>
-          </nav>
-          <nav aria-label={t("Apoie o projeto")} className="flex items-center gap-4" data-testid="support-links">
-            <span className="flex items-center gap-1.5">
-              <HeartIcon className="size-3.5 text-rose-500" aria-hidden /> {t("Apoie o projeto")}
-            </span>
-            <a className="hover:text-foreground hover:underline" href={SPONSORS_URL} target="_blank" rel="noreferrer">
-              GitHub Sponsors
-            </a>
-            {locale === "pt" && PIX_KEY && (
-              <button type="button" className="hover:text-foreground hover:underline" onClick={() => setPixOpen(true)}>
-                Pix
-              </button>
-            )}
-          </nav>
-        </div>
-      </footer>
-
-      {locale === "pt" && PIX_KEY && (
-        <Dialog open={pixOpen} onOpenChange={setPixOpen}>
-          <DialogContent className="sm:max-w-sm">
-            <DialogHeader>
-              <DialogTitle>{t("Apoie com Pix")}</DialogTitle>
-              <DialogDescription>
-                {t("O Anki Studio é gratuito e de código aberto. Qualquer valor ajuda a manter o projeto.")}
-              </DialogDescription>
-            </DialogHeader>
-            <div className="flex items-center gap-2 rounded-lg border bg-muted/60 py-1.5 pr-1.5 pl-3 text-sm">
-              <span className="min-w-0 flex-1 break-all">{t("Chave Pix: {key}", { key: PIX_KEY })}</span>
-              <CopyButton value={PIX_KEY} label={t("Copiar chave Pix")} />
+              <ThemeToggle />
             </div>
-          </DialogContent>
-        </Dialog>
-      )}
+          </div>
+        </header>
 
-      <AnkiConnectDialog open={ankiHelpOpen} onOpenChange={setAnkiHelpOpen} />
-      {showOnboarding && <Onboarding onFinish={finishOnboarding} full={onboardingSeen} />}
-      {isClient && onboardingDone && <GameWatcher />}
-      <TabEditorDialog open={creating} onOpenChange={setCreating} onSaved={(tab) => selectTab(tab.id)} />
-      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
-      <HistorySheet open={historyOpen} onOpenChange={setHistoryOpen} />
-      <DeckImportDialog
-        open={importingDecks}
-        onOpenChange={setImportingDecks}
-        onCreated={(created) => created[0] && selectTab(created[0].id)}
-      />
-    </div>
+        <div className="mx-auto grid w-full max-w-7xl flex-1 gap-6 px-4 py-6 md:grid-cols-[15rem_1fr]">
+          <nav aria-label={t("Abas de estudo")} className="min-w-0 md:sticky md:top-20 md:self-start">
+            <ul className="mb-1 flex gap-1 overflow-x-auto md:mb-4 md:flex-col md:overflow-visible">
+              {[
+                { id: HOME, label: t("Início"), icon: HomeIcon },
+                { id: WEAK, label: t("Pontos fracos"), icon: TargetIcon },
+                { id: ACHIEVEMENTS, label: t("Conquistas"), icon: TrophyIcon },
+              ].map((item) => (
+                <li key={item.id} className="shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => selectTab(item.id)}
+                    aria-current={activeId === item.id ? "page" : undefined}
+                    className={cn(
+                      "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors",
+                      activeId === item.id
+                        ? "bg-secondary font-medium"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
+                  >
+                    <item.icon className="size-4" /> {item.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="mb-2 hidden items-center justify-between px-2 md:flex">
+              <span className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
+                {t("Suas abas")}
+              </span>
+            </div>
+            <ul className="flex gap-1 overflow-x-auto pb-2 md:flex-col md:overflow-visible md:pb-0">
+              {isPending && (
+                <li>
+                  <Skeleton className="h-9 w-40 md:w-full" />
+                </li>
+              )}
+              {tabs?.map((tab) => (
+                <li key={tab.id} className="shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => selectTab(tab.id)}
+                    aria-current={tab.id === activeId ? "page" : undefined}
+                    className={cn(
+                      "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors",
+                      tab.id === activeId
+                        ? "bg-secondary font-medium"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
+                  >
+                    <span aria-hidden>{tab.emoji}</span>
+                    <span className="truncate">{tab.name}</span>
+                    {drafts.hasTabActivity(tab.id) && (
+                      <span
+                        className="ml-auto size-1.5 shrink-0 rounded-full bg-primary"
+                        title={t("Revisão em andamento")}
+                      />
+                    )}
+                  </button>
+                </li>
+              ))}
+              <li className="shrink-0">
+                <Button
+                  variant="ghost"
+                  className="w-full justify-start text-muted-foreground"
+                  onClick={() => setCreating(true)}
+                >
+                  <PlusIcon /> {t("Nova aba")}
+                </Button>
+              </li>
+              <li className="shrink-0">
+                <Button
+                  variant="ghost"
+                  className="w-full justify-start text-muted-foreground"
+                  onClick={() => importInput.current?.click()}
+                >
+                  <UploadIcon /> {t("Importar aba")}
+                </Button>
+              </li>
+              <li className="shrink-0">
+                <Button
+                  variant="ghost"
+                  className="w-full justify-start text-muted-foreground"
+                  onClick={() => setImportingDecks(true)}
+                >
+                  <LayersIcon /> {t("Baralhos do Anki")}
+                </Button>
+              </li>
+            </ul>
+            <input
+              ref={importInput}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void importTabFile(file);
+                event.target.value = "";
+              }}
+            />
+          </nav>
+
+          <main className="grid min-w-0 content-start gap-6">
+            {tabsFailed && !tabs ? (
+              <Alert variant="destructive">
+                <AlertTitle>{t("Não consegui carregar suas abas")}</AlertTitle>
+                <AlertDescription>{t("Tente acessar o armazenamento novamente.")}</AlertDescription>
+                <AlertAction>
+                  <Button variant="outline" size="sm" onClick={() => void refetchTabs()}>
+                    {t("Tentar novamente")}
+                  </Button>
+                </AlertAction>
+              </Alert>
+            ) : activeId === HOME ? (
+              <HomeView
+                onOpenTab={selectTab}
+                onRouted={sendToTab}
+                onOpenWeakSpots={() => selectTab(WEAK)}
+                onOpenAchievements={() => selectTab(ACHIEVEMENTS)}
+                onOpenAnkiHelp={() => setAnkiHelpOpen(true)}
+                onImportDecks={() => setImportingDecks(true)}
+                onOpenSettings={() => setSettingsOpen(true)}
+                onStartTemplate={(kind) => void startTemplate(kind)}
+              />
+            ) : activeId === WEAK ? (
+              <WeakSpotsView onReinforce={sendToTab} />
+            ) : activeId === ACHIEVEMENTS ? (
+              <AchievementsView />
+            ) : activeTab ? (
+              <TabWorkspace
+                key={activeTab.id}
+                tab={activeTab}
+                draftSnapshot={drafts.getTabSnapshot(activeTab.id)}
+                onReviewChange={(updater) => drafts.changeReview(activeTab.id, updater)}
+                onRetryLoadDraft={() => drafts.retryLoadDraft(activeTab.id)}
+                onResumeDraft={() => {
+                  const currentAuto = autoDrafts[activeTab.id];
+                  if (currentAuto?.status === "queued") {
+                    setAutoDrafts((current) => ({
+                      ...current,
+                      [activeTab.id]: { draft: currentAuto.draft, status: "paused" },
+                    }));
+                  }
+                  drafts.resumeDraft(activeTab.id);
+                }}
+                onDiscardDraft={() => {
+                  drafts.discardDraft(activeTab.id);
+                }}
+                onRetrySyncDraft={() => drafts.retrySync(activeTab.id)}
+                onPrepareTabRemoval={() => drafts.prepareTabRemoval(activeTab.id)}
+                onFinalizeTabRemoval={() => {
+                  drafts.finalizeTabRemoval(activeTab.id);
+                  selectTab(HOME);
+                }}
+                onTabCreated={(tab: Tab) => selectTab(tab.id)}
+                autoDraft={autoDrafts[activeTab.id]}
+                showSample={sample?.tabId === activeTab.id}
+                returningVisit={returningVisit}
+                onDismissSample={() => setSample((current) => (current?.tabId === activeTab.id ? null : current))}
+                onImportSampleDecks={sample?.fromDecks ? () => setImportingDecks(true) : undefined}
+                onAutoDraftStatus={(draft, status) =>
+                  setAutoDrafts((current) =>
+                    current[activeTab.id]?.draft === draft
+                      ? { ...current, [activeTab.id]: status === "done" ? undefined : { draft, status } }
+                      : current,
+                  )
+                }
+              />
+            ) : (
+              !isPending && (
+                <div className="grid place-items-center gap-3 rounded-xl border border-dashed p-12 text-center">
+                  <p className="font-medium">{t("Nenhuma aba ainda")}</p>
+                  <Button onClick={() => setCreating(true)}>
+                    <PlusIcon /> {t("Criar a primeira aba")}
+                  </Button>
+                </div>
+              )
+            )}
+          </main>
+        </div>
+
+        <footer className="border-t py-5 text-muted-foreground text-xs">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4">
+            <span>
+              Anki Studio · {t("feito por")} <span className="text-foreground">{SITE_LINKS.author}</span> ·{" "}
+              {t("código aberto (MIT)")}
+            </span>
+            <nav aria-label={t("Links do autor")} className="flex items-center gap-4">
+              <a
+                className="hover:text-foreground hover:underline"
+                href={SITE_LINKS.github}
+                target="_blank"
+                rel="noreferrer"
+              >
+                GitHub
+              </a>
+              <a
+                className="hover:text-foreground hover:underline"
+                href={SITE_LINKS.linkedin}
+                target="_blank"
+                rel="noreferrer"
+              >
+                LinkedIn
+              </a>
+              <a
+                className="hover:text-foreground hover:underline"
+                href={SITE_LINKS.repo}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t("Código-fonte")}
+              </a>
+            </nav>
+            <nav aria-label={t("Apoie o projeto")} className="flex items-center gap-4" data-testid="support-links">
+              <span className="flex items-center gap-1.5">
+                <HeartIcon className="size-3.5 text-rose-500" aria-hidden /> {t("Apoie o projeto")}
+              </span>
+              <a className="hover:text-foreground hover:underline" href={SPONSORS_URL} target="_blank" rel="noreferrer">
+                GitHub Sponsors
+              </a>
+              {locale === "pt" && PIX_KEY && (
+                <button
+                  type="button"
+                  className="hover:text-foreground hover:underline"
+                  onClick={() => setPixOpen(true)}
+                >
+                  Pix
+                </button>
+              )}
+            </nav>
+          </div>
+        </footer>
+
+        {locale === "pt" && PIX_KEY && (
+          <Dialog open={pixOpen} onOpenChange={setPixOpen}>
+            <DialogContent className="sm:max-w-sm">
+              <DialogHeader>
+                <DialogTitle>{t("Apoie com Pix")}</DialogTitle>
+                <DialogDescription>
+                  {t("O Anki Studio é gratuito e de código aberto. Qualquer valor ajuda a manter o projeto.")}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="flex items-center gap-2 rounded-lg border bg-muted/60 py-1.5 pr-1.5 pl-3 text-sm">
+                <span className="min-w-0 flex-1 break-all">{t("Chave Pix: {key}", { key: PIX_KEY })}</span>
+                <CopyButton value={PIX_KEY} label={t("Copiar chave Pix")} />
+              </div>
+            </DialogContent>
+          </Dialog>
+        )}
+
+        <AnkiConnectDialog open={ankiHelpOpen} onOpenChange={setAnkiHelpOpen} />
+        {showOnboarding && <Onboarding onFinish={finishOnboarding} full={onboardingSeen} />}
+        {isClient && onboardingDone && <GameWatcher />}
+        <TabEditorDialog open={creating} onOpenChange={setCreating} onSaved={(tab) => selectTab(tab.id)} />
+        <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} initialTab={settingsTab} />
+        <HistorySheet open={historyOpen} onOpenChange={setHistoryOpen} />
+        <DeckImportDialog
+          open={importingDecks}
+          onOpenChange={setImportingDecks}
+          onCreated={(created) => created[0] && selectTab(created[0].id)}
+        />
+      </div>
+    </BillingProvider>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import type { ZodType, z } from "zod";
+import { openUpgradeDialog } from "@/components/app/billing/upgrade-events";
 import { tc } from "@/lib/i18n/client";
 import type { ModelRef, ProviderId } from "@/lib/llm/providers";
 import {
@@ -102,6 +103,10 @@ async function sendWithMethod(
     if (code === "unauthorized" && typeof window !== "undefined" && window.location.pathname !== "/entrar") {
       window.location.assign(`/entrar?voltar=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     }
+    // Plano Pro (modo hosted, sem chave própria): pede login ou oferece assinatura/usar a própria chave.
+    if (!apiKey && response.status === 401 && code === "auth_required") openUpgradeDialog("auth_required");
+    if (!apiKey && response.status === 402 && code === "insufficient_credits")
+      openUpgradeDialog("insufficient_credits");
     throw new ApiRequestError(message, response.status, code);
   }
   return response;

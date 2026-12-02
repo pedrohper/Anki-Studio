@@ -1234,4 +1234,20 @@ export const FR: Record<string, string> = {
     "Transformez cours, PDF, articles et vidéos de toute matière en cartes.",
   "Palavras novas viram frases com áudio e alerta de falso cognato.":
     "Apprenez des mots dans des phrases avec audio et alertes sur les faux amis.",
+  // Mensagens do servidor do plano Pro
+  "Entre na sua conta com um e-mail verificado para continuar.":
+    "Connectez-vous avec une adresse e-mail vérifiée pour continuer.",
+  "Seus créditos acabaram. Use a sua própria chave ou assine o Pro.":
+    "Vous n'avez plus de crédits. Utilisez votre propre clé API ou abonnez-vous à Pro.",
+  "O plano Pro está indisponível no momento. Tente de novo mais tarde.":
+    "Le forfait Pro est indisponible pour le moment. Réessayez plus tard.",
+  "A IA do plano Pro está pausada por hoje. Use a sua própria chave ou tente amanhã.":
+    "L'IA du forfait Pro est en pause pour aujourd'hui. Utilisez votre propre clé API ou réessayez demain.",
+  "Já existe uma assinatura ou um pagamento em processamento.": "Vous avez déjà un abonnement ou un paiement en cours.",
+  "Nenhuma assinatura foi encontrada nesta conta.": "Aucun abonnement n'a été trouvé sur ce compte.",
+  "Não consegui falar com a Paddle. Tente de novo em instantes.":
+    "Impossible de joindre Paddle. Réessayez dans un instant.",
+  "A assinatura ainda está sendo sincronizada. Tente de novo em instantes.":
+    "Votre abonnement est encore en cours de synchronisation. Réessayez dans un instant.",
+  "Assinatura do webhook inválida.": "Signature du webhook invalide.",
 };
