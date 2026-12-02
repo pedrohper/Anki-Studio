@@ -1032,4 +1032,127 @@ export const ES: Record<string, string> = {
     "Se guardan solo en este navegador. En cada petición, la clave pasa por el servidor de Anki Studio hasta el proveedor, sin guardarse.",
   "O Anki Studio funciona com vários provedores. Você usa a sua própria chave, que fica guardada só neste navegador e passa pelo servidor até o provedor a cada pedido, sem ser guardada. Cada material custa poucos centavos.":
     "Anki Studio funciona con varios proveedores. Usas tu propia clave, que se guarda solo en este navegador y pasa por el servidor hasta el proveedor en cada petición, sin guardarse. Cada material cuesta unos céntimos.",
+
+  // Créditos, conta e preços
+  "Não foi possível abrir o portal da assinatura.": "No se pudo abrir el portal de suscripción.",
+  "Você saiu da sua conta.": "Has cerrado sesión.",
+  "Não foi possível sair da conta.": "No se pudo cerrar sesión.",
+  "Conta de {email}": "Cuenta de {email}",
+  "Plano Pro": "Plan Pro",
+  "Plano grátis": "Plan gratuito",
+  "Pagamento pendente": "Pago pendiente",
+  "Acesso ativo até {date}": "Acceso hasta el {date}",
+  "Renova em {date}": "Se renueva el {date}",
+  "Gerenciar assinatura": "Gestionar suscripción",
+  "Assinar o Pro": "Suscribirme a Pro",
+  "Planos e preços": "Planes y precios",
+  Sair: "Cerrar sesión",
+  "{n} crédito": "{n} crédito",
+  "{n} créditos": "{n} créditos",
+  "{balance} de {total} materiais restantes · renova em {date}":
+    "Quedan {balance} de {total} materiales · renovación el {date}",
+  "{balance} de {total} materiais restantes neste mês": "Quedan {balance} de {total} materiales este mes",
+  "{balance} materiais restantes. 1 crédito = 1 material gerado e revisado.":
+    "Quedan {balance} materiales. 1 crédito = 1 material generado y revisado.",
+  "{label} — ver plano e créditos": "{label} · ver plan y créditos",
+  "Não foi possível iniciar o checkout.": "No se pudo iniciar el pago.",
+  "Todos os recursos do Anki Studio": "Todas las funciones de Anki Studio",
+  "Use a chave de IA do provedor que preferir": "Usa una clave de IA del proveedor que prefieras",
+  "Rode no seu computador, até 100% offline com Ollama": "Ejecútalo en tu equipo, incluso sin conexión con Ollama",
+  "{n} materiais por mês inclusos, sem precisar de chave de IA": "{n} materiales incluidos al mes, sin clave de IA",
+  "Geração e revisão por segundo modelo já prontas para usar":
+    "Generación con IA y revisión con un segundo modelo, listas para usar",
+  "Cancele quando quiser": "Cancela cuando quieras",
+  "Grátis · Código aberto": "Gratis · Código abierto",
+  "Para quem prefere usar a própria chave de IA ou rodar no próprio computador.":
+    "Para quienes prefieren usar su propia clave de IA o ejecutar la app en su equipo.",
+  "para sempre": "para siempre",
+  "Começar grátis com sua chave": "Empieza gratis con tu clave",
+  "Preço de fundador": "Precio de lanzamiento",
+  "Sem chave, sem configuração e com créditos de IA inclusos todo mês.":
+    "Sin clave ni configuración y con créditos de IA cada mes.",
+  "Consulte a disponibilidade de Pix no checkout.": "Consulta la disponibilidad de Pix al pagar.",
+  "Frequência de cobrança": "Frecuencia de facturación",
+  Anual: "Anual",
+  Mensal: "Mensual",
+  "Economize {pct}%": "Ahorra un {pct} %",
+  Moeda: "Moneda",
+  "/ano": "/año",
+  "/mês": "/mes",
+  "Equivale a {monthly} por mês, com cobrança anual.": "Equivale a {monthly} al mes, con facturación anual.",
+  "Preço travado enquanto a assinatura estiver ativa.": "Conservas este precio mientras tu suscripción siga activa.",
+  "Assinar o Anki Studio Pro": "Suscribirme a Anki Studio Pro",
+  "Créditos insuficientes": "Créditos insuficientes",
+  "Entre para continuar com o Pro": "Inicia sesión para continuar con Pro",
+  "Entre para usar créditos de IA": "Inicia sesión para usar créditos de IA",
+  "Entrar no Anki Studio": "Inicia sesión en Anki Studio",
+  "Não foi possível enviar o link de acesso.": "No se pudo enviar el enlace de acceso.",
+  Fechar: "Cerrar",
+  "Ganhe {n} materiais grátis ao entrar, sem cartão e sem chave de IA.":
+    "Recibe {n} materiales gratis al iniciar sesión, sin tarjeta ni clave de IA.",
+  "Seu saldo atual não cobre esta ação. Você também pode continuar usando sua própria chave de IA.":
+    "Tu saldo es insuficiente para esta acción. También puedes continuar con tu propia clave de IA.",
+  "Créditos de IA inclusos todo mês, sem precisar configurar chaves de provedores.":
+    "Créditos de IA incluidos cada mes, sin configurar claves de proveedores.",
+  "Não foi possível iniciar o login com Google.": "No se pudo iniciar sesión con Google.",
+  "Continuar com Google": "Continuar con Google",
+  "Enviamos um link de acesso para {email}. Abra o e-mail para entrar.":
+    "Enviamos un enlace de acceso a {email}. Abre el correo para iniciar sesión.",
+  "Seu e-mail": "Tu correo electrónico",
+  "Enviar link de acesso": "Enviar enlace de acceso",
+  "Saldo atual": "Saldo actual",
+  "Plano atual": "Plan actual",
+  "Grátis com sua própria chave": "Gratis con tu propia clave",
+  "Configure sua chave em Configurações → IA e pague o uso diretamente ao provedor.":
+    "Configura tu clave en Ajustes → IA y paga el uso directamente al proveedor.",
+  "Usar sua própria chave de IA": "Usa tu propia clave de IA",
+  "Aula de cerca de 6 páginas": "Clase de unas 6 páginas",
+  "Uma parte de até {chars} caracteres.": "Una parte de hasta {chars} caracteres.",
+  "Capítulo de PDF de cerca de 20 páginas": "Capítulo de PDF de unas 20 páginas",
+  "Cerca de {n} créditos": "Unos {n} créditos",
+  "Com {chars} caracteres, o total depende de como o texto é dividido em partes.":
+    "Con {chars} caracteres, el total depende de cómo se divida el texto en partes.",
+  "Lista de até {n} palavras": "Lista de hasta {n} palabras",
+  "Uma rodada para criar cards de vocabulário.": "Una ronda para crear tarjetas de vocabulario.",
+  "O que acontece com os meus dados?": "¿Qué pasa con mis datos?",
+  "No app online, abas, histórico e configurações ficam no seu navegador. Com sua própria chave, o material vai para o provedor de IA que você escolheu. Para estudar sem enviar material a um provedor de IA, rode o Anki Studio localmente com Ollama.":
+    "En la app en línea, las pestañas, el historial y los ajustes se quedan en tu navegador. Con tu propia clave, el material se envía al proveedor de IA que elijas. Para estudiar sin enviar material a un proveedor de IA, ejecuta Anki Studio localmente con Ollama.",
+  "Quando você usa créditos, o Anki Studio envia o material aos seus provedores de IA para gerar e revisar os cards.":
+    "Cuando usas créditos, Anki Studio envía tu material a sus proveedores de IA para generar y revisar las tarjetas.",
+  "Posso cancelar quando quiser?": "¿Puedo cancelar cuando quiera?",
+  "Sim. Abra o menu da conta e selecione Gerenciar assinatura. Você mantém o acesso até o fim do período já pago.":
+    "Sí. Abre el menú de tu cuenta y selecciona Gestionar suscripción. Conservas el acceso hasta el final del período pagado.",
+  "O que é um crédito?": "¿Qué es un crédito?",
+  "Um crédito cobre a geração e revisão de uma parte de até {chars} caracteres ou de uma lista de até {words} palavras. Modelos premium gastam {premium} créditos por parte.":
+    "Un crédito cubre la generación y revisión de una parte de hasta {chars} caracteres o de una lista de hasta {words} palabras. Los modelos prémium consumen {premium} créditos por parte.",
+  "Como funciona o preço de fundador?": "¿Cómo funciona el precio de lanzamiento?",
+  "Ao assinar com o preço de lançamento, você mantém esse valor enquanto a assinatura estiver ativa.":
+    "Si te suscribes con el precio de lanzamiento, lo conservas mientras tu suscripción siga activa.",
+  "Por que existe um plano pago se o código é aberto?": "¿Por qué hay un plan de pago si es de código abierto?",
+  "O Pro cobre o uso da IA e a hospedagem para quem prefere começar sem configurar um provedor. Todos os recursos continuam disponíveis com a sua própria chave.":
+    "Pro cubre el uso de IA y el alojamiento para quienes prefieren empezar sin configurar un proveedor. Todas las funciones siguen disponibles con tu propia clave.",
+  "Preciso do Anki Desktop?": "¿Necesito Anki de escritorio?",
+  "Com o Anki Desktop e o complemento gratuito AnkiConnect, você envia os cards direto para o baralho. Você também pode baixar um arquivo .apkg e importá-lo no Anki, inclusive no celular.":
+    "Con Anki de escritorio y el complemento gratuito AnkiConnect, puedes enviar las tarjetas directamente a tu mazo. También puedes descargar un archivo .apkg e importarlo en Anki, incluso en el móvil.",
+  "Grátis e de código aberto. Pague só se não quiser cuidar de chave de IA.":
+    "Gratis y de código abierto. Paga solo si prefieres no gestionar una clave de IA.",
+  "Crie cards para o Anki com sua própria chave de IA.": "Crea tarjetas para Anki con tu propia clave de IA.",
+  "Com o Pro, é só abrir e estudar. Os créditos de IA já vêm inclusos e você pode começar sem configurar uma chave.":
+    "Con Pro, abre la app y empieza a estudiar. Incluye créditos de IA y puedes empezar sin configurar una clave.",
+  "Planos disponíveis": "Planes disponibles",
+  "Primeira vez por aqui? Ganhe {n} materiais grátis ao entrar. Sem cartão.":
+    "¿Es tu primera vez? Recibe {n} materiales gratis al iniciar sesión. No necesitas tarjeta.",
+  "Como os créditos são usados": "Cómo se usan los créditos",
+  "Grátis para sempre com a sua chave ou no seu computador": "Gratis para siempre con tu propia clave o en tu equipo",
+  "Use sua chave e pague o uso da IA direto ao provedor. Você também pode hospedar o Anki Studio e rodar a IA offline com Ollama. O código é aberto sob a licença MIT.":
+    "Usa tu propia clave y paga el uso de IA directamente al proveedor. También puedes alojar Anki Studio y ejecutar la IA sin conexión con Ollama. El código está disponible bajo la licencia MIT.",
+  "Ver no GitHub": "Ver en GitHub",
+  "Perguntas frequentes": "Preguntas frecuentes",
+  "Monte o seu próximo baralho": "Crea tu próximo mazo",
+  "Comparar planos": "Comparar planes",
+  "Preços · Anki Studio": "Precios · Anki Studio",
+  "Crie cards para o Anki com sua própria chave de IA ou rode no seu computador.":
+    "Crea tarjetas para Anki con tu propia clave de IA o ejecuta la app en tu equipo.",
+  "Código aberto (MIT)": "Código abierto (MIT)",
+  "Abas e histórico no seu navegador": "Pestañas e historial en tu navegador",
 };

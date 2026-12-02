@@ -1042,4 +1042,131 @@ export const DE: Record<string, string> = {
     "Sie werden nur in diesem Browser gespeichert. Bei jeder Anfrage geht der Schlüssel über den Anki-Studio-Server an den Anbieter und wird nicht gespeichert.",
   "O Anki Studio funciona com vários provedores. Você usa a sua própria chave, que fica guardada só neste navegador e passa pelo servidor até o provedor a cada pedido, sem ser guardada. Cada material custa poucos centavos.":
     "Anki Studio funktioniert mit mehreren Anbietern. Du nutzt deinen eigenen Schlüssel, der nur in diesem Browser gespeichert wird und bei jeder Anfrage über den Server an den Anbieter geht, ohne gespeichert zu werden. Jedes Material kostet ein paar Cent.",
+
+  // Créditos, conta e preços
+  "Não foi possível abrir o portal da assinatura.": "Das Abo-Portal konnte nicht geöffnet werden.",
+  "Você saiu da sua conta.": "Du hast dich abgemeldet.",
+  "Não foi possível sair da conta.": "Abmelden fehlgeschlagen.",
+  "Conta de {email}": "Konto von {email}",
+  "Plano Pro": "Pro-Tarif",
+  "Plano grátis": "Kostenloser Tarif",
+  "Pagamento pendente": "Zahlung ausstehend",
+  "Acesso ativo até {date}": "Zugang bis {date}",
+  "Renova em {date}": "Verlängerung am {date}",
+  "Gerenciar assinatura": "Abo verwalten",
+  "Assinar o Pro": "Pro abonnieren",
+  "Planos e preços": "Tarife und Preise",
+  Sair: "Abmelden",
+  "{n} crédito": "{n} Guthabenpunkt",
+  "{n} créditos": "{n} Guthabenpunkte",
+  "{balance} de {total} materiais restantes · renova em {date}":
+    "Noch {balance} von {total} Materialien · Verlängerung am {date}",
+  "{balance} de {total} materiais restantes neste mês": "Diesen Monat noch {balance} von {total} Materialien",
+  "{balance} materiais restantes. 1 crédito = 1 material gerado e revisado.":
+    "Noch {balance} Materialien. 1 Guthabenpunkt deckt die Erstellung und Prüfung für 1 Material ab.",
+  "{label} — ver plano e créditos": "{label} · Tarif und Guthaben anzeigen",
+  "Não foi possível iniciar o checkout.": "Der Bezahlvorgang konnte nicht gestartet werden.",
+  "Todos os recursos do Anki Studio": "Alle Funktionen von Anki Studio",
+  "Use a chave de IA do provedor que preferir": "Nutze einen KI-Schlüssel deines bevorzugten Anbieters",
+  "Rode no seu computador, até 100% offline com Ollama":
+    "Nutze es auf deinem Computer, mit Ollama auch komplett offline",
+  "{n} materiais por mês inclusos, sem precisar de chave de IA":
+    "{n} Materialien pro Monat inklusive, ohne KI-Schlüssel",
+  "Geração e revisão por segundo modelo já prontas para usar":
+    "KI-Erstellung und Prüfung durch ein zweites Modell, sofort einsatzbereit",
+  "Cancele quando quiser": "Jederzeit kündbar",
+  "Grátis · Código aberto": "Kostenlos · Open Source",
+  "Para quem prefere usar a própria chave de IA ou rodar no próprio computador.":
+    "Für alle, die ihren eigenen KI-Schlüssel nutzen oder die App auf ihrem Computer ausführen möchten.",
+  "para sempre": "für immer",
+  "Começar grátis com sua chave": "Mit eigenem Schlüssel kostenlos starten",
+  "Preço de fundador": "Einführungspreis",
+  "Sem chave, sem configuração e com créditos de IA inclusos todo mês.":
+    "Ohne Schlüssel oder Einrichtung, mit KI-Guthaben jeden Monat.",
+  "Consulte a disponibilidade de Pix no checkout.": "Ob Pix verfügbar ist, siehst du beim Bezahlen.",
+  "Frequência de cobrança": "Abrechnungsintervall",
+  Anual: "Jährlich",
+  Mensal: "Monatlich",
+  "Economize {pct}%": "{pct} % sparen",
+  Moeda: "Währung",
+  "/ano": "/Jahr",
+  "/mês": "/Monat",
+  "Equivale a {monthly} por mês, com cobrança anual.": "Entspricht {monthly} pro Monat bei jährlicher Abrechnung.",
+  "Preço travado enquanto a assinatura estiver ativa.": "Dein Preis bleibt gleich, solange dein Abo aktiv ist.",
+  "Assinar o Anki Studio Pro": "Anki Studio Pro abonnieren",
+  "Créditos insuficientes": "Nicht genug Guthaben",
+  "Entre para continuar com o Pro": "Melde dich an, um mit Pro fortzufahren",
+  "Entre para usar créditos de IA": "Melde dich an, um KI-Guthaben zu nutzen",
+  "Entrar no Anki Studio": "Bei Anki Studio anmelden",
+  "Não foi possível enviar o link de acesso.": "Der Anmeldelink konnte nicht gesendet werden.",
+  Fechar: "Schließen",
+  "Ganhe {n} materiais grátis ao entrar, sem cartão e sem chave de IA.":
+    "Bei der Anmeldung erhältst du {n} kostenlose Materialien, ohne Karte oder KI-Schlüssel.",
+  "Seu saldo atual não cobre esta ação. Você também pode continuar usando sua própria chave de IA.":
+    "Dein Guthaben reicht für diese Aktion nicht aus. Du kannst auch mit deinem eigenen KI-Schlüssel weitermachen.",
+  "Créditos de IA inclusos todo mês, sem precisar configurar chaves de provedores.":
+    "KI-Guthaben jeden Monat inklusive, ganz ohne Einrichtung eines Anbieterschlüssels.",
+  "Não foi possível iniciar o login com Google.": "Die Anmeldung mit Google konnte nicht gestartet werden.",
+  "Continuar com Google": "Mit Google fortfahren",
+  "Enviamos um link de acesso para {email}. Abra o e-mail para entrar.":
+    "Wir haben einen Anmeldelink an {email} gesendet. Öffne die E-Mail, um dich anzumelden.",
+  "Seu e-mail": "Deine E-Mail-Adresse",
+  "Enviar link de acesso": "Anmeldelink senden",
+  "Saldo atual": "Aktuelles Guthaben",
+  "Plano atual": "Aktueller Tarif",
+  "Grátis com sua própria chave": "Kostenlos mit eigenem Schlüssel",
+  "Configure sua chave em Configurações → IA e pague o uso diretamente ao provedor.":
+    "Hinterlege deinen Schlüssel unter Einstellungen → KI und bezahle die Nutzung direkt beim Anbieter.",
+  "Usar sua própria chave de IA": "Eigenen KI-Schlüssel verwenden",
+  "Aula de cerca de 6 páginas": "Vorlesung mit etwa 6 Seiten",
+  "Uma parte de até {chars} caracteres.": "Ein Abschnitt mit bis zu {chars} Zeichen.",
+  "Capítulo de PDF de cerca de 20 páginas": "PDF-Kapitel mit etwa 20 Seiten",
+  "Cerca de {n} créditos": "Etwa {n} Guthabenpunkte",
+  "Com {chars} caracteres, o total depende de como o texto é dividido em partes.":
+    "Bei {chars} Zeichen hängt der Gesamtverbrauch davon ab, wie der Text aufgeteilt wird.",
+  "Lista de até {n} palavras": "Liste mit bis zu {n} Wörtern",
+  "Uma rodada para criar cards de vocabulário.": "Ein Durchlauf zur Erstellung von Vokabelkarten.",
+  "O que acontece com os meus dados?": "Was passiert mit meinen Daten?",
+  "No app online, abas, histórico e configurações ficam no seu navegador. Com sua própria chave, o material vai para o provedor de IA que você escolheu. Para estudar sem enviar material a um provedor de IA, rode o Anki Studio localmente com Ollama.":
+    "In der Online-App bleiben deine Tabs, dein Verlauf und deine Einstellungen im Browser. Mit deinem eigenen Schlüssel geht dein Lernmaterial an den KI-Anbieter deiner Wahl. Wenn du ohne Datenübertragung an einen KI-Anbieter lernen möchtest, nutze Anki Studio lokal mit Ollama.",
+  "Quando você usa créditos, o Anki Studio envia o material aos seus provedores de IA para gerar e revisar os cards.":
+    "Wenn du Guthaben nutzt, sendet Anki Studio dein Material an seine KI-Anbieter, damit sie Karten erstellen und prüfen.",
+  "Posso cancelar quando quiser?": "Kann ich jederzeit kündigen?",
+  "Sim. Abra o menu da conta e selecione Gerenciar assinatura. Você mantém o acesso até o fim do período já pago.":
+    "Ja. Öffne das Kontomenü und wähle „Abo verwalten“. Du behältst den Zugang bis zum Ende des bezahlten Zeitraums.",
+  "O que é um crédito?": "Was ist ein Guthabenpunkt?",
+  "Um crédito cobre a geração e revisão de uma parte de até {chars} caracteres ou de uma lista de até {words} palavras. Modelos premium gastam {premium} créditos por parte.":
+    "Ein Guthabenpunkt deckt die Erstellung und Prüfung für einen Abschnitt mit bis zu {chars} Zeichen oder eine Liste mit bis zu {words} Wörtern ab. Premium-Modelle verbrauchen {premium} Guthabenpunkte pro Abschnitt.",
+  "Como funciona o preço de fundador?": "Wie funktioniert der Einführungspreis?",
+  "Ao assinar com o preço de lançamento, você mantém esse valor enquanto a assinatura estiver ativa.":
+    "Wenn du zum Einführungspreis abonnierst, behältst du ihn, solange dein Abo aktiv ist.",
+  "Por que existe um plano pago se o código é aberto?":
+    "Warum gibt es einen kostenpflichtigen Tarif, obwohl der Code offen ist?",
+  "O Pro cobre o uso da IA e a hospedagem para quem prefere começar sem configurar um provedor. Todos os recursos continuam disponíveis com a sua própria chave.":
+    "Pro deckt KI-Nutzung und Hosting ab, wenn du ohne Einrichtung eines Anbieters loslegen möchtest. Mit deinem eigenen Schlüssel bleiben alle Funktionen verfügbar.",
+  "Preciso do Anki Desktop?": "Brauche ich Anki Desktop?",
+  "Com o Anki Desktop e o complemento gratuito AnkiConnect, você envia os cards direto para o baralho. Você também pode baixar um arquivo .apkg e importá-lo no Anki, inclusive no celular.":
+    "Mit Anki Desktop und der kostenlosen Erweiterung AnkiConnect sendest du Karten direkt an deinen Stapel. Du kannst auch eine .apkg-Datei herunterladen und in Anki importieren, auch auf dem Smartphone.",
+  "Grátis e de código aberto. Pague só se não quiser cuidar de chave de IA.":
+    "Kostenlos und Open Source. Zahle nur, wenn du keinen KI-Schlüssel verwalten möchtest.",
+  "Crie cards para o Anki com sua própria chave de IA.": "Erstelle Anki-Karten mit deinem eigenen KI-Schlüssel.",
+  "Com o Pro, é só abrir e estudar. Os créditos de IA já vêm inclusos e você pode começar sem configurar uma chave.":
+    "Mit Pro öffnest du die App und legst los. KI-Guthaben ist inklusive, und du kannst ohne eigenen Schlüssel starten.",
+  "Planos disponíveis": "Verfügbare Tarife",
+  "Primeira vez por aqui? Ganhe {n} materiais grátis ao entrar. Sem cartão.":
+    "Neu hier? Bei der Anmeldung erhältst du {n} kostenlose Materialien. Du brauchst keine Karte.",
+  "Como os créditos são usados": "So wird Guthaben verwendet",
+  "Grátis para sempre com a sua chave ou no seu computador":
+    "Für immer kostenlos mit eigenem Schlüssel oder auf deinem Computer",
+  "Use sua chave e pague o uso da IA direto ao provedor. Você também pode hospedar o Anki Studio e rodar a IA offline com Ollama. O código é aberto sob a licença MIT.":
+    "Nutze deinen eigenen Schlüssel und bezahle die KI-Nutzung direkt beim Anbieter. Du kannst Anki Studio auch selbst betreiben und KI mit Ollama offline nutzen. Der Quellcode steht unter der MIT-Lizenz.",
+  "Ver no GitHub": "Auf GitHub ansehen",
+  "Perguntas frequentes": "Häufig gestellte Fragen",
+  "Monte o seu próximo baralho": "Erstelle deinen nächsten Stapel",
+  "Comparar planos": "Tarife vergleichen",
+  "Preços · Anki Studio": "Preise · Anki Studio",
+  "Crie cards para o Anki com sua própria chave de IA ou rode no seu computador.":
+    "Erstelle Anki-Karten mit deinem eigenen KI-Schlüssel oder nutze die App auf deinem Computer.",
+  "Código aberto (MIT)": "Open Source (MIT)",
+  "Abas e histórico no seu navegador": "Tabs und Verlauf in deinem Browser",
 };

@@ -1035,4 +1035,128 @@ export const FR: Record<string, string> = {
     "Elles sont stockées uniquement dans ce navigateur. À chaque requête, la clé passe par le serveur d'Anki Studio jusqu'au fournisseur, sans être conservée.",
   "O Anki Studio funciona com vários provedores. Você usa a sua própria chave, que fica guardada só neste navegador e passa pelo servidor até o provedor a cada pedido, sem ser guardada. Cada material custa poucos centavos.":
     "Anki Studio fonctionne avec plusieurs fournisseurs. Vous utilisez votre propre clé, stockée uniquement dans ce navigateur, qui passe par le serveur jusqu'au fournisseur à chaque requête, sans être conservée. Chaque contenu coûte quelques centimes.",
+
+  // Créditos, conta e preços
+  "Não foi possível abrir o portal da assinatura.": "Impossible d’ouvrir le portail d’abonnement.",
+  "Você saiu da sua conta.": "Vous êtes déconnecté.",
+  "Não foi possível sair da conta.": "Impossible de se déconnecter.",
+  "Conta de {email}": "Compte de {email}",
+  "Plano Pro": "Offre Pro",
+  "Plano grátis": "Offre gratuite",
+  "Pagamento pendente": "Paiement en attente",
+  "Acesso ativo até {date}": "Accès jusqu’au {date}",
+  "Renova em {date}": "Renouvellement le {date}",
+  "Gerenciar assinatura": "Gérer l’abonnement",
+  "Assinar o Pro": "S’abonner à Pro",
+  "Planos e preços": "Offres et tarifs",
+  Sair: "Se déconnecter",
+  "{n} crédito": "{n} crédit",
+  "{n} créditos": "{n} crédits",
+  "{balance} de {total} materiais restantes · renova em {date}":
+    "{balance} documents sur {total} restants · renouvellement le {date}",
+  "{balance} de {total} materiais restantes neste mês": "{balance} documents sur {total} restants ce mois-ci",
+  "{balance} materiais restantes. 1 crédito = 1 material gerado e revisado.":
+    "{balance} documents restants. 1 crédit = 1 document traité et vérifié.",
+  "{label} — ver plano e créditos": "{label} · voir l’offre et les crédits",
+  "Não foi possível iniciar o checkout.": "Impossible de lancer le paiement.",
+  "Todos os recursos do Anki Studio": "Toutes les fonctionnalités d’Anki Studio",
+  "Use a chave de IA do provedor que preferir": "Utilisez une clé d’IA du fournisseur de votre choix",
+  "Rode no seu computador, até 100% offline com Ollama":
+    "Exécutez-le sur votre ordinateur, même hors ligne avec Ollama",
+  "{n} materiais por mês inclusos, sem precisar de chave de IA": "{n} documents inclus par mois, sans clé d’IA",
+  "Geração e revisão por segundo modelo já prontas para usar":
+    "Génération par IA et vérification par un second modèle, prêtes à l’emploi",
+  "Cancele quando quiser": "Résiliez à tout moment",
+  "Grátis · Código aberto": "Gratuit · Open source",
+  "Para quem prefere usar a própria chave de IA ou rodar no próprio computador.":
+    "Pour celles et ceux qui préfèrent utiliser leur clé d’IA ou exécuter l’application sur leur ordinateur.",
+  "para sempre": "pour toujours",
+  "Começar grátis com sua chave": "Commencer gratuitement avec ma clé",
+  "Preço de fundador": "Tarif de lancement",
+  "Sem chave, sem configuração e com créditos de IA inclusos todo mês.":
+    "Sans clé ni configuration, avec des crédits d’IA chaque mois.",
+  "Consulte a disponibilidade de Pix no checkout.": "Vérifiez la disponibilité de Pix au moment du paiement.",
+  "Frequência de cobrança": "Fréquence de facturation",
+  Anual: "Annuel",
+  Mensal: "Mensuel",
+  "Economize {pct}%": "Économisez {pct} %",
+  Moeda: "Devise",
+  "/ano": "/an",
+  "/mês": "/mois",
+  "Equivale a {monthly} por mês, com cobrança anual.": "Soit {monthly} par mois, facturés à l’année.",
+  "Preço travado enquanto a assinatura estiver ativa.": "Votre tarif reste fixe tant que votre abonnement est actif.",
+  "Assinar o Anki Studio Pro": "S’abonner à Anki Studio Pro",
+  "Créditos insuficientes": "Crédits insuffisants",
+  "Entre para continuar com o Pro": "Connectez-vous pour continuer avec Pro",
+  "Entre para usar créditos de IA": "Connectez-vous pour utiliser vos crédits d’IA",
+  "Entrar no Anki Studio": "Se connecter à Anki Studio",
+  "Não foi possível enviar o link de acesso.": "Impossible d’envoyer le lien de connexion.",
+  Fechar: "Fermer",
+  "Ganhe {n} materiais grátis ao entrar, sem cartão e sem chave de IA.":
+    "Recevez {n} documents gratuits à la connexion, sans carte ni clé d’IA.",
+  "Seu saldo atual não cobre esta ação. Você também pode continuar usando sua própria chave de IA.":
+    "Votre solde est insuffisant pour cette action. Vous pouvez aussi continuer avec votre propre clé d’IA.",
+  "Créditos de IA inclusos todo mês, sem precisar configurar chaves de provedores.":
+    "Des crédits d’IA chaque mois, sans clé de fournisseur à configurer.",
+  "Não foi possível iniciar o login com Google.": "Impossible de lancer la connexion avec Google.",
+  "Continuar com Google": "Continuer avec Google",
+  "Enviamos um link de acesso para {email}. Abra o e-mail para entrar.":
+    "Nous avons envoyé un lien de connexion à {email}. Ouvrez l’e-mail pour vous connecter.",
+  "Seu e-mail": "Votre adresse e-mail",
+  "Enviar link de acesso": "Envoyer le lien de connexion",
+  "Saldo atual": "Solde actuel",
+  "Plano atual": "Offre actuelle",
+  "Grátis com sua própria chave": "Gratuit avec votre propre clé",
+  "Configure sua chave em Configurações → IA e pague o uso diretamente ao provedor.":
+    "Ajoutez votre clé dans Paramètres → IA et payez votre fournisseur directement selon votre utilisation.",
+  "Usar sua própria chave de IA": "Utiliser ma propre clé d’IA",
+  "Aula de cerca de 6 páginas": "Cours d’environ 6 pages",
+  "Uma parte de até {chars} caracteres.": "Une partie de {chars} caractères au maximum.",
+  "Capítulo de PDF de cerca de 20 páginas": "Chapitre de PDF d’environ 20 pages",
+  "Cerca de {n} créditos": "Environ {n} crédits",
+  "Com {chars} caracteres, o total depende de como o texto é dividido em partes.":
+    "Pour {chars} caractères, le total dépend du découpage du texte.",
+  "Lista de até {n} palavras": "Liste de {n} mots au maximum",
+  "Uma rodada para criar cards de vocabulário.": "Une génération pour créer des cartes de vocabulaire.",
+  "O que acontece com os meus dados?": "Que deviennent mes données ?",
+  "No app online, abas, histórico e configurações ficam no seu navegador. Com sua própria chave, o material vai para o provedor de IA que você escolheu. Para estudar sem enviar material a um provedor de IA, rode o Anki Studio localmente com Ollama.":
+    "Dans l’application en ligne, vos onglets, votre historique et vos paramètres restent dans votre navigateur. Avec votre clé, vos documents sont envoyés au fournisseur d’IA que vous choisissez. Pour étudier sans envoyer de documents à un fournisseur d’IA, exécutez Anki Studio localement avec Ollama.",
+  "Quando você usa créditos, o Anki Studio envia o material aos seus provedores de IA para gerar e revisar os cards.":
+    "Lorsque vous utilisez des crédits, Anki Studio envoie vos documents à ses fournisseurs d’IA pour générer et vérifier les cartes.",
+  "Posso cancelar quando quiser?": "Puis-je résilier à tout moment ?",
+  "Sim. Abra o menu da conta e selecione Gerenciar assinatura. Você mantém o acesso até o fim do período já pago.":
+    "Oui. Dans le menu du compte, sélectionnez Gérer l’abonnement. Vous gardez l’accès jusqu’à la fin de la période payée.",
+  "O que é um crédito?": "Qu’est-ce qu’un crédit ?",
+  "Um crédito cobre a geração e revisão de uma parte de até {chars} caracteres ou de uma lista de até {words} palavras. Modelos premium gastam {premium} créditos por parte.":
+    "Un crédit couvre la génération et la vérification pour une partie de {chars} caractères au maximum ou une liste de {words} mots au maximum. Les modèles premium utilisent {premium} crédits par partie.",
+  "Como funciona o preço de fundador?": "Comment fonctionne le tarif de lancement ?",
+  "Ao assinar com o preço de lançamento, você mantém esse valor enquanto a assinatura estiver ativa.":
+    "Si vous vous abonnez au tarif de lancement, vous le conservez tant que votre abonnement est actif.",
+  "Por que existe um plano pago se o código é aberto?": "Pourquoi proposer une offre payante si le code est ouvert ?",
+  "O Pro cobre o uso da IA e a hospedagem para quem prefere começar sem configurar um provedor. Todos os recursos continuam disponíveis com a sua própria chave.":
+    "Pro couvre l’utilisation de l’IA et l’hébergement pour celles et ceux qui souhaitent démarrer sans configurer de fournisseur. Toutes les fonctionnalités restent accessibles avec votre clé.",
+  "Preciso do Anki Desktop?": "Ai-je besoin d’Anki Desktop ?",
+  "Com o Anki Desktop e o complemento gratuito AnkiConnect, você envia os cards direto para o baralho. Você também pode baixar um arquivo .apkg e importá-lo no Anki, inclusive no celular.":
+    "Avec Anki Desktop et l’extension gratuite AnkiConnect, envoyez les cartes directement dans votre paquet. Vous pouvez aussi télécharger un fichier .apkg et l’importer dans Anki, y compris sur mobile.",
+  "Grátis e de código aberto. Pague só se não quiser cuidar de chave de IA.":
+    "Gratuit et open source. Payez seulement si vous préférez vous passer de clé d’IA.",
+  "Crie cards para o Anki com sua própria chave de IA.": "Créez des cartes Anki avec votre propre clé d’IA.",
+  "Com o Pro, é só abrir e estudar. Os créditos de IA já vêm inclusos e você pode começar sem configurar uma chave.":
+    "Avec Pro, ouvrez l’application et étudiez. Les crédits d’IA sont inclus et vous pouvez commencer sans configurer de clé.",
+  "Planos disponíveis": "Offres disponibles",
+  "Primeira vez por aqui? Ganhe {n} materiais grátis ao entrar. Sem cartão.":
+    "Vous découvrez l’application ? Recevez {n} documents gratuits en vous connectant, sans carte bancaire.",
+  "Como os créditos são usados": "Comment les crédits sont utilisés",
+  "Grátis para sempre com a sua chave ou no seu computador": "Toujours gratuit avec votre clé ou sur votre ordinateur",
+  "Use sua chave e pague o uso da IA direto ao provedor. Você também pode hospedar o Anki Studio e rodar a IA offline com Ollama. O código é aberto sob a licença MIT.":
+    "Utilisez votre clé et payez directement votre fournisseur d’IA selon votre utilisation. Vous pouvez aussi héberger Anki Studio et exécuter l’IA hors ligne avec Ollama. Le code source est disponible sous licence MIT.",
+  "Ver no GitHub": "Voir sur GitHub",
+  "Perguntas frequentes": "Questions fréquentes",
+  "Monte o seu próximo baralho": "Créez votre prochain paquet",
+  "Comparar planos": "Comparer les offres",
+  "Preços · Anki Studio": "Tarifs · Anki Studio",
+  "Crie cards para o Anki com sua própria chave de IA ou rode no seu computador.":
+    "Créez des cartes Anki avec votre clé d’IA ou exécutez l’application sur votre ordinateur.",
+  "Código aberto (MIT)": "Open source (MIT)",
+  "Abas e histórico no seu navegador": "Onglets et historique dans votre navigateur",
 };
