@@ -1,6 +1,6 @@
 import "server-only";
 import { isIP } from "node:net";
-import { isPublicMode, trustedClientId } from "./deployment";
+import { isOpenSiteMode, trustedClientId } from "./deployment";
 import { ApiError } from "./errors";
 
 /**
@@ -44,13 +44,13 @@ export function ipv6Prefix64(ip: string): string {
 }
 
 /**
- * Chave do cliente no limite por cliente. No modo public (site aberto) o IPv6
- * é agrupado por /64; no private a chave segue sendo o IP exato, como antes.
+ * Chave do cliente no limite por cliente. No site aberto (public ou hosted) o
+ * IPv6 é agrupado por /64; no private a chave segue sendo o IP exato, como antes.
  */
 export function rateLimitClientKey(request: Request): string | null {
   const ip = trustedClientId(request);
   if (!ip) return null;
-  return isPublicMode() ? ipv6Prefix64(ip) : ip;
+  return isOpenSiteMode() ? ipv6Prefix64(ip) : ip;
 }
 
 function prune(now: number, windowMs: number) {
@@ -80,7 +80,7 @@ function record(key: string, limit: number, windowMs: number, now: number) {
   prune(now, windowMs);
 }
 
-function tooMany(seconds: number): ApiError {
+export function tooMany(seconds: number): ApiError {
   return new ApiError(429, `Muitas requisições. Tente de novo em ${seconds}s.`, "rate_limited");
 }
 

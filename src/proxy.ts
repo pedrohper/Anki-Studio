@@ -10,6 +10,8 @@ import { validateSession } from "@/lib/server/session-store";
  *
  * - public (padrão): o site de estudo abre para todos (BYOK + IndexedDB) e as
  *   rotas de uso local respondem 404 em qualquer método.
+ * - hosted: igual ao public; as rotas de conta/cobrança se protegem sozinhas
+ *   (sessão do Better Auth, origem e assinatura do webhook).
  * - private: tudo exige uma sessão válida, criada com o PIN provisionado no
  *   host. Sem PIN, com acesso.json ilegível ou com configuração inválida, fecha (503).
  * - Qualquer outro ANKI_STUDIO_MODE: fecha tudo (503).
@@ -61,9 +63,9 @@ function bodyTooLarge(request: NextRequest): boolean {
   return Boolean(declared && /^\d+$/.test(declared) && Number(declared) > MAX_BODY_BYTES);
 }
 
-function allow(request: NextRequest, privateMode = false) {
+function allow(request: NextRequest, privateMode = false, paddle = false) {
   const nonce = generateCspNonce();
-  const policy = buildContentSecurityPolicy(nonce, process.env.NODE_ENV === "development");
+  const policy = buildContentSecurityPolicy(nonce, process.env.NODE_ENV === "development", { paddle });
   const headers = new Headers(request.headers);
   headers.delete("content-security-policy-report-only");
   headers.set(CSP_NONCE_HEADER, nonce);
@@ -87,9 +89,9 @@ export async function proxy(request: NextRequest) {
 
   if (isApi && bodyTooLarge(request)) return apiError(413, "O pedido é grande demais.", "payload_too_large");
 
-  if (deployment.mode === "public") {
+  if (deployment.mode === "public" || deployment.mode === "hosted") {
     if (PRIVATE_ONLY_API.test(pathname)) return apiError(404, "Recurso indisponível neste servidor.", "not_available");
-    return allow(request);
+    return allow(request, false, deployment.mode === "hosted");
   }
 
   // ---------- private ----------

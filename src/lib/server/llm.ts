@@ -8,12 +8,10 @@ import { parseJsonLoose } from "@/lib/shared/json";
 import { deadlineError, deadlineExpired, deadlineSignal } from "./deadline";
 import { getEnv, providerEnabled, serverKeyFor } from "./env";
 import { ApiError } from "./errors";
+import { API_KEY_HEADER, LEGACY_KEY_HEADER } from "./llm-key";
 import { recordUsage } from "./usage";
 
-/** Header com a chave do visitante para o provedor da requisição. */
-export const API_KEY_HEADER = "x-llm-key";
-/** Header antigo (só DeepSeek), aceito por compatibilidade. */
-const LEGACY_KEY_HEADER = "x-deepseek-key";
+export { API_KEY_HEADER } from "./llm-key";
 
 /** Provedor + modelo + endereço + chave, prontos para a chamada. */
 export interface ResolvedLlm {
@@ -21,6 +19,7 @@ export interface ResolvedLlm {
   model: string;
   baseURL: string;
   apiKey: string;
+  hosted?: boolean;
   /** Idioma da interface: textos da IA para a pessoa saem nele. */
   locale?: Locale;
 }
@@ -66,6 +65,21 @@ export function resolveLlm(request: Request, ref: ModelRef | undefined): Resolve
   if (!model) throw new ApiError(400, `Escolha um modelo de ${info.name} nas configurações.`, "missing_model");
 
   return { provider, model, baseURL: baseUrlFor(provider), apiKey, locale: requestLocale(request) };
+}
+
+/**
+ * Monta a chamada com uma chave do servidor já escolhida (modo hosted, depois
+ * de conferir sessão e créditos). O modelo vem da lista permitida do hosted.
+ */
+export function resolveServerLlm(request: Request, provider: ProviderId, model: string, apiKey: string): ResolvedLlm {
+  return {
+    provider,
+    model: model.trim() || defaultModelFor(provider),
+    baseURL: PROVIDERS[provider].baseURL,
+    apiKey,
+    hosted: true,
+    locale: requestLocale(request),
+  };
 }
 
 /** Mantido para rotas que só precisam da chave (DeepSeek). */
@@ -180,7 +194,12 @@ export const completeJson: CompleteJson = async ({
   temperature = 0.3,
   maxTokens = 8_000,
 }) => {
-  const client = new OpenAI({ apiKey: llm.apiKey, baseURL: llm.baseURL, timeout: 180_000, maxRetries: 2 });
+  const client = new OpenAI({
+    apiKey: llm.apiKey,
+    baseURL: llm.baseURL,
+    timeout: 180_000,
+    maxRetries: llm.hosted ? 0 : 2,
+  });
   const badOutput = () =>
     new ApiError(
       502,

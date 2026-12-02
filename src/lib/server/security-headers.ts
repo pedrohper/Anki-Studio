@@ -60,8 +60,14 @@ export function readCspNonce(headers: Pick<Headers, "get">): string | undefined 
  *   com o AnkiConnect em `localhost`/`127.0.0.1`.
  * - Não inclui `upgrade-insecure-requests` para não quebrar o acesso HTTP na
  *   rede Wi-Fi local nem o AnkiConnect local em `http://127.0.0.1:8765`.
+ * - `paddle: true` (só no modo hosted) libera o Paddle.js e o checkout dele
+ *   (script do cdn.paddle.com e o iframe do buy.paddle.com / sandbox).
  */
-export function buildContentSecurityPolicy(nonce: string, development = false): string {
+export function buildContentSecurityPolicy(
+  nonce: string,
+  development = false,
+  { paddle = false }: { paddle?: boolean } = {},
+): string {
   const trimmedNonce = nonce.trim();
   if (trimmedNonce && !isValidCspNonce(trimmedNonce)) {
     throw new Error("Nonce de CSP inválido.");
@@ -74,18 +80,29 @@ export function buildContentSecurityPolicy(nonce: string, development = false): 
   const connectSources = ["'self'", "http://127.0.0.1:*", "http://localhost:*"];
   if (development) connectSources.push("ws://127.0.0.1:*", "ws://localhost:*");
 
+  const styleSources = ["'self'", "'unsafe-inline'"];
+  const imageSources = ["'self'", "data:", "blob:"];
+  let frameSources = "'none'";
+  if (paddle) {
+    scriptSources.push("https://cdn.paddle.com");
+    styleSources.push("https://cdn.paddle.com");
+    connectSources.push("https://*.paddle.com");
+    imageSources.push("https://*.paddle.com");
+    frameSources = "https://buy.paddle.com https://sandbox-buy.paddle.com";
+  }
+
   return [
     "default-src 'self'",
     `script-src ${scriptSources.join(" ")}`,
     "script-src-attr 'none'",
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    `style-src ${styleSources.join(" ")}`,
+    `img-src ${imageSources.join(" ")}`,
     "font-src 'self' data:",
     "media-src 'self' data: blob:",
     `connect-src ${connectSources.join(" ")}`,
     "worker-src 'self' blob:",
     "manifest-src 'self'",
-    "frame-src 'none'",
+    `frame-src ${frameSources}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

@@ -78,15 +78,19 @@ export async function reviewCards(
   const batches: ReviewInput["cards"][] = [];
   for (let i = 0; i < input.cards.length; i += BATCH_SIZE) batches.push(input.cards.slice(i, i + BATCH_SIZE));
 
-  const results = await mapWithConcurrency(batches, 2, (batch) =>
-    complete({
-      llm,
-      system,
-      user: buildReviewUserPrompt(batch, material),
-      schema: llmReviewSchema,
-      temperature: 0.1,
-      maxTokens: 8_000,
-    }),
+  const results = await mapWithConcurrency(
+    batches,
+    2,
+    (batch) =>
+      complete({
+        llm,
+        system,
+        user: buildReviewUserPrompt(batch, material),
+        schema: llmReviewSchema,
+        temperature: 0.1,
+        maxTokens: 8_000,
+      }),
+    llm.hosted,
   );
 
   const reviews = normalizeReviews(
