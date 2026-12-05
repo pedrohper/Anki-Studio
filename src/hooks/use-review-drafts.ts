@@ -22,6 +22,8 @@ export interface TabDraftSnapshot {
   syncStatus: DraftSyncStatus;
   hasPendingHistory: boolean;
   generationBlocked: boolean;
+  /** Revisão aberta com cards marcados que ainda não foram entregues: gerar de novo os substituiria. */
+  hasUnsentReview: boolean;
 }
 
 type QueuedMutation = { kind: "save"; draft: ReviewDraft; seq: number } | { kind: "delete"; seq: number };
@@ -391,6 +393,9 @@ export function useReviewDrafts() {
         syncStatus.state === "deleting" ||
         (syncStatus.state === "error" && syncStatus.operation === "delete");
 
+      const hasUnsentReview =
+        review?.items.some((item) => item.included && (item.status === "pending" || item.status === "failed")) ?? false;
+
       return {
         review,
         recoverableDraft,
@@ -398,6 +403,7 @@ export function useReviewDrafts() {
         syncStatus,
         hasPendingHistory,
         generationBlocked,
+        hasUnsentReview,
       };
     },
     [loadStates, recoverableDrafts, reviews, syncStatuses],

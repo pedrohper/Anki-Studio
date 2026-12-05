@@ -1,16 +1,17 @@
 import "server-only";
 import OpenAI from "openai";
 import { type ZodType, z } from "zod";
+import { type Locale, llmLanguageDirective } from "@/lib/i18n/core";
+import { requestLocale } from "@/lib/i18n/server";
 import { type ModelRef, PROVIDERS, type ProviderId } from "@/lib/llm/providers";
 import { parseJsonLoose } from "@/lib/shared/json";
+import { deadlineError, deadlineExpired, deadlineSignal } from "./deadline";
 import { getEnv, providerEnabled, serverKeyFor } from "./env";
 import { ApiError } from "./errors";
+import { API_KEY_HEADER, LEGACY_KEY_HEADER } from "./llm-key";
 import { recordUsage } from "./usage";
 
-/** Header com a chave do visitante para o provedor da requisição. */
-export const API_KEY_HEADER = "x-llm-key";
-/** Header antigo (só DeepSeek), aceito por compatibilidade. */
-const LEGACY_KEY_HEADER = "x-deepseek-key";
+export { API_KEY_HEADER } from "./llm-key";
 
 /** Provedor + modelo + endereço + chave, prontos para a chamada. */
 export interface ResolvedLlm {
@@ -18,6 +19,9 @@ export interface ResolvedLlm {
   model: string;
   baseURL: string;
   apiKey: string;
+  hosted?: boolean;
+  /** Idioma da interface: textos da IA para a pessoa saem nele. */
+  locale?: Locale;
 }
 
 function baseUrlFor(provider: ProviderId): string {
@@ -60,7 +64,22 @@ export function resolveLlm(request: Request, ref: ModelRef | undefined): Resolve
     : env.LLM_DEFAULT_MODEL || defaultModelFor(provider);
   if (!model) throw new ApiError(400, `Escolha um modelo de ${info.name} nas configurações.`, "missing_model");
 
-  return { provider, model, baseURL: baseUrlFor(provider), apiKey };
+  return { provider, model, baseURL: baseUrlFor(provider), apiKey, locale: requestLocale(request) };
+}
+
+/**
+ * Monta a chamada com uma chave do servidor já escolhida (modo hosted, depois
+ * de conferir sessão e créditos). O modelo vem da lista permitida do hosted.
+ */
+export function resolveServerLlm(request: Request, provider: ProviderId, model: string, apiKey: string): ResolvedLlm {
+  return {
+    provider,
+    model: model.trim() || defaultModelFor(provider),
+    baseURL: PROVIDERS[provider].baseURL,
+    apiKey,
+    hosted: true,
+    locale: requestLocale(request),
+  };
 }
 
 /** Mantido para rotas que só precisam da chave (DeepSeek). */
@@ -81,8 +100,14 @@ export interface CompleteJsonOptions<T extends ZodType> {
 export type CompleteJson = <T extends ZodType>(options: CompleteJsonOptions<T>) => Promise<z.output<T>>;
 
 type ChatParams = OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming;
+/** Opções por chamada repassadas ao SDK (hoje só o sinal do prazo da requisição). */
+type ChatCallOptions = { signal?: AbortSignal };
 type ChatClient = {
-  chat: { completions: { create: (params: ChatParams) => Promise<OpenAI.Chat.Completions.ChatCompletion> } };
+  chat: {
+    completions: {
+      create: (params: ChatParams, options?: ChatCallOptions) => Promise<OpenAI.Chat.Completions.ChatCompletion>;
+    };
+  };
 };
 
 function isGeminiModel(llm: Pick<ResolvedLlm, "provider" | "model">): boolean {
@@ -134,11 +159,11 @@ export function buildChatParams(
  * Cada provedor aceita um conjunto um pouco diferente de parâmetros. Se o
  * provedor recusar algum (erro 400 citando o parâmetro), tenta de novo sem ele.
  */
-export async function createWithFallbacks(client: ChatClient, initial: ChatParams) {
+export async function createWithFallbacks(client: ChatClient, initial: ChatParams, options?: ChatCallOptions) {
   let params = { ...initial };
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      return await client.chat.completions.create(params);
+      return await client.chat.completions.create(params, options);
     } catch (error) {
       if (!(error instanceof OpenAI.APIError) || error.status !== 400) throw error;
       const message = String(error.message).toLowerCase();
@@ -157,7 +182,7 @@ export async function createWithFallbacks(client: ChatClient, initial: ChatParam
       params = next;
     }
   }
-  return client.chat.completions.create(params);
+  return client.chat.completions.create(params, options);
 }
 
 /** Chama o modelo em modo JSON e valida a resposta com Zod. */
@@ -169,7 +194,12 @@ export const completeJson: CompleteJson = async ({
   temperature = 0.3,
   maxTokens = 8_000,
 }) => {
-  const client = new OpenAI({ apiKey: llm.apiKey, baseURL: llm.baseURL, timeout: 180_000, maxRetries: 2 });
+  const client = new OpenAI({
+    apiKey: llm.apiKey,
+    baseURL: llm.baseURL,
+    timeout: 180_000,
+    maxRetries: llm.hosted ? 0 : 2,
+  });
   const badOutput = () =>
     new ApiError(
       502,
@@ -180,12 +210,19 @@ export const completeJson: CompleteJson = async ({
   // Às vezes o modelo devolve JSON cortado ou fora do formato: tenta uma segunda vez antes de desistir.
   let spentOnThinking = false;
   for (let attempt = 1; attempt <= 2; attempt++) {
+    // Na Vercel: prazo da rota vencido não começa outra chamada (ver deadline.ts).
+    if (deadlineExpired()) throw deadlineError();
     let content: string;
     try {
       // Na segunda tentativa, aumenta o limite: a causa mais comum de JSON inválido é resposta cortada.
       // Se o modelo gastou tudo "pensando" (resposta vazia), aumenta bem mais.
       const limit = attempt === 1 ? maxTokens : Math.max(maxTokens * 2, spentOnThinking ? 8_000 : 0);
-      const response = await createWithFallbacks(client, buildChatParams(llm, system, user, temperature, limit));
+      const signal = deadlineSignal();
+      const response = await createWithFallbacks(
+        client,
+        buildChatParams(llm, system + llmLanguageDirective(llm.locale ?? "pt"), user, temperature, limit),
+        signal ? { signal } : undefined,
+      );
       content = response.choices[0]?.message?.content ?? "";
       recordUsage({
         provider: llm.provider,
@@ -225,6 +262,8 @@ export const completeJson: CompleteJson = async ({
 
 export function toApiError(error: unknown, provider: ProviderId): ApiError {
   if (error instanceof ApiError) return error;
+  // O prazo da requisição (Vercel) abortou a chamada: mensagem clara em vez de "falha".
+  if (deadlineExpired()) return deadlineError();
   const name = PROVIDERS[provider].name;
   if (error instanceof OpenAI.APIConnectionTimeoutError) {
     return new ApiError(504, "A IA demorou demais para responder. Tente um material menor.", "llm_timeout");
@@ -275,7 +314,8 @@ export function toApiError(error: unknown, provider: ProviderId): ApiError {
         if (error.status === 400) {
           return new ApiError(
             400,
-            `${name} recusou o pedido: ${String(error.message).slice(0, 200)}`,
+            // A mensagem do provedor pode repetir trechos do material ou dados da conta: não repassa.
+            `${name} recusou o pedido.`,
             "llm_bad_request",
           );
         }

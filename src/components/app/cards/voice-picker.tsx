@@ -2,11 +2,12 @@
 
 import { Loader2Icon, Volume2Icon } from "lucide-react";
 import { useId, useRef, useState } from "react";
-import { toast } from "sonner";
+import { useT } from "@/components/app/common/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/client/api";
 import { ttsKeyFor, useSettings } from "@/lib/client/settings";
+import { toast } from "@/lib/client/toast";
 import {
   availableTtsProviders,
   DEFAULT_TTS_VOICE,
@@ -23,6 +24,7 @@ const selectClass = "h-8 min-w-0 rounded-lg border bg-background px-2 text-sm";
  * Só aparecem o Edge (grátis) e os provedores com chave salva nas Configurações.
  */
 export function VoicePicker({ value, onChange }: { value: TtsVoiceRef; onChange: (voice: TtsVoiceRef) => void }) {
+  const t = useT();
   const id = useId();
   const settings = useSettings();
   const hasKey = (provider: Exclude<TtsProviderId, "edge">) => Boolean(ttsKeyFor(provider, settings));
@@ -49,10 +51,10 @@ export function VoicePicker({ value, onChange }: { value: TtsVoiceRef; onChange:
 
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor={`${id}-voice`}>Voz do áudio</Label>
+      <Label htmlFor={`${id}-voice`}>{t("Voz do áudio")}</Label>
       <div className="flex flex-wrap gap-2">
         <select
-          aria-label="Provedor de voz"
+          aria-label={t("Provedor de voz")}
           className={selectClass}
           value={value.provider}
           onChange={(event) => {
@@ -60,10 +62,10 @@ export function VoicePicker({ value, onChange }: { value: TtsVoiceRef; onChange:
             onChange({ provider, voice: TTS_PROVIDERS[provider].voices[0]?.value ?? DEFAULT_TTS_VOICE.voice });
           }}
         >
-          {missingKey && <option value={value.provider}>{info.name} (sem chave)</option>}
+          {missingKey && <option value={value.provider}>{t("{name} (sem chave)", { name: t(info.name) })}</option>}
           {providers.map((provider) => (
             <option key={provider.id} value={provider.id}>
-              {provider.name}
+              {t(provider.name)}
             </option>
           ))}
         </select>
@@ -76,20 +78,25 @@ export function VoicePicker({ value, onChange }: { value: TtsVoiceRef; onChange:
           {!knownVoice && <option value={value.voice}>{value.voice}</option>}
           {info.voices.map((voice) => (
             <option key={voice.value} value={voice.value}>
-              {voice.label}
+              {t(voice.label)}
             </option>
           ))}
         </select>
         <Button type="button" variant="secondary" size="sm" onClick={preview} disabled={previewing}>
-          {previewing ? <Loader2Icon className="animate-spin" /> : <Volume2Icon />} Ouvir
+          {previewing ? <Loader2Icon className="animate-spin" /> : <Volume2Icon />} {t("Ouvir")}
         </Button>
       </div>
       <p className="text-muted-foreground text-xs">
         {missingKey
-          ? `Sem a chave de ${info.name} neste navegador, o áudio sai com a voz grátis do Edge. Adicione a chave em Configurações → IA.`
+          ? t(
+              "Sem a chave de {name} neste navegador, o áudio sai com a voz grátis do Edge. Adicione a chave em Configurações → IA.",
+              { name: info.name },
+            )
           : providers.length === 1
-            ? "Quer vozes ainda mais naturais? Adicione uma chave de Google, OpenAI ou ElevenLabs em Configurações → IA."
-            : info.tagline}
+            ? t(
+                "Quer vozes ainda mais naturais? Adicione uma chave de Google, OpenAI ou ElevenLabs em Configurações → IA.",
+              )
+            : t(info.tagline)}
       </p>
     </div>
   );

@@ -51,16 +51,33 @@ function buildParts(input: GenerateInput): Part[] {
 }
 
 /** Roda tarefas assíncronas com no máximo `limit` ao mesmo tempo, mantendo a ordem. */
-export async function mapWithConcurrency<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+export async function mapWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  fn: (item: T) => Promise<R>,
+  drainOnError = false,
+): Promise<R[]> {
   const results = new Array<R>(items.length);
   let next = 0;
+  let failed = false;
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
+    while (!failed && next < items.length) {
       const current = next++;
-      results[current] = await fn(items[current] as T);
+      try {
+        results[current] = await fn(items[current] as T);
+      } catch (error) {
+        if (drainOnError) failed = true;
+        throw error;
+      }
     }
   });
-  await Promise.all(workers);
+  if (drainOnError) {
+    // Espera as chamadas em andamento para contabilizar os tokens mesmo após uma falha.
+    const failure = (await Promise.allSettled(workers)).find((result) => result.status === "rejected");
+    if (failure) throw failure.reason;
+  } else {
+    await Promise.all(workers);
+  }
   return results;
 }
 
@@ -120,14 +137,18 @@ export async function generatePlan(input: GenerateInput, llm: ResolvedLlm, compl
       ? Math.min(input.maxCards, 36)
       : Math.max(4, Math.min(30, Math.ceil(input.maxCards / parts.length)));
 
-  const results: LlmPlan[] = await mapWithConcurrency(parts, CONCURRENCY, (part) =>
-    complete({
-      llm,
-      system,
-      user: buildGenerationUserPrompt({ input, part, maxCards: perPart }),
-      schema: llmPlanSchema,
-      temperature: 0.2,
-    }),
+  const results: LlmPlan[] = await mapWithConcurrency(
+    parts,
+    CONCURRENCY,
+    (part) =>
+      complete({
+        llm,
+        system,
+        user: buildGenerationUserPrompt({ input, part, maxCards: perPart }),
+        schema: llmPlanSchema,
+        temperature: 0.2,
+      }),
+    llm.hosted,
   );
 
   const [first] = results;

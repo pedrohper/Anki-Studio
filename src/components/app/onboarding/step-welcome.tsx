@@ -3,6 +3,7 @@
 import { LayersIcon, ScrollTextIcon, SendIcon, SparklesIcon } from "lucide-react";
 
 import { forwardRef } from "react";
+import { useT } from "@/components/app/common/i18n-provider";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { updateSettings, useSettings } from "@/lib/client/settings";
@@ -26,7 +27,11 @@ const FEATURES = [
   },
 ];
 
-export const StepWelcome = forwardRef<HTMLHeadingElement>(function StepWelcome(_props, ref) {
+export const StepWelcome = forwardRef<HTMLHeadingElement, { short?: boolean }>(function StepWelcome(
+  { short = false },
+  ref,
+) {
+  const t = useT();
   const { userName } = useSettings();
   return (
     <div className="grid gap-8">
@@ -35,16 +40,20 @@ export const StepWelcome = forwardRef<HTMLHeadingElement>(function StepWelcome(_
         icon={SparklesIcon}
         eyebrow="Boas-vindas"
         title="Seu estúdio de flashcards com IA"
-        description="Em uns 2 minutos a gente deixa tudo pronto: a chave da IA, a conexão com o Anki e seus dados. Dá para pular qualquer etapa e voltar depois pelas Configurações."
+        description={
+          short
+            ? "Escolha uma aba e veja um exemplo de revisão pronto, sem chave e sem cadastro. A chave da IA só é pedida quando você gerar os seus próprios cards."
+            : "Em uns 2 minutos a gente deixa tudo pronto: a chave da IA, a conexão com o Anki e seus dados. Dá para pular qualquer etapa e voltar depois pelas Configurações."
+        }
       />
       <div className="grid gap-2">
         <Label htmlFor="onboarding-name" className="text-base">
-          Como você quer ser chamado?
+          {t("Como você quer ser chamado?")}
         </Label>
         <Input
           id="onboarding-name"
           className="h-11 max-w-sm text-base"
-          placeholder="Seu nome ou apelido"
+          placeholder={t("Seu nome ou apelido")}
           autoComplete="given-name"
           value={userName}
           maxLength={40}
@@ -58,8 +67,8 @@ export const StepWelcome = forwardRef<HTMLHeadingElement>(function StepWelcome(_
               <Icon className="size-4.5" />
             </span>
             <span className="grid gap-0.5">
-              <span className="font-medium">{title}</span>
-              <span className="text-muted-foreground text-sm">{text}</span>
+              <span className="font-medium">{t(title)}</span>
+              <span className="text-muted-foreground text-sm">{t(text)}</span>
             </span>
           </li>
         ))}

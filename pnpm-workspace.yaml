@@ -1,8 +1,12 @@
 allowBuilds:
+  '@prisma/engines': true
   msedge-tts: false
+  prisma: true
   sharp: false
   unrs-resolver: false
 overrides:
+  cross-spawn@>=7.0.0 <7.1.0: 7.1.2
+  effect@<=3.22.0: 3.22.6
   fast-uri@<3.1.9: 3.1.9
   follow-redirects@<1.16.2: 1.16.2
   ip-address@>=10.0.0 <10.7.4: 10.7.4
@@ -11,3 +15,4 @@ overrides:
   undici@>=7.0.0 <7.30.2: 7.30.2
   undici@>=8.0.0 <8.12.2: 8.12.2
   vite@>=8.0.0 <8.3.3: 8.3.3
+  ws@>=8.0.0 <8.23.0: 8.23.1

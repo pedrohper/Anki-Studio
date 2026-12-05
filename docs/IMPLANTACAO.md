@@ -1,3 +1,5 @@
+> 🇺🇸 English: [SELF_HOSTING.md](SELF_HOSTING.md)
+
 # Implantação segura
 
 ## Beta pública

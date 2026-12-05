@@ -1,3 +1,5 @@
+> 🇺🇸 English: [ARCHITECTURE.md](ARCHITECTURE.md)
+
 # Arquitetura do Anki Studio
 
 Guia rápido da organização do código para novos colaboradores.

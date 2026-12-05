@@ -3,6 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2Icon } from "lucide-react";
 import { useId, useRef, useState } from "react";
+import { useLang, useLocale, useSetLocale, useT } from "@/components/app/common/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -17,6 +18,8 @@ import { exportBackup } from "@/lib/client/backup";
 import * as db from "@/lib/client/db";
 import { downloadJson } from "@/lib/client/files";
 import { setProviderKey, updateSettings, useSettings } from "@/lib/client/settings";
+import { defaultVocabDeck } from "@/lib/default-tabs";
+import { isLocale, LOCALE_NAMES, LOCALES } from "@/lib/i18n/core";
 import { PROVIDER_LIST } from "@/lib/llm/providers";
 import { AnkiSetupGuide } from "../anki/anki-setup-guide";
 import { KeyField } from "../llm/key-field";
@@ -29,18 +32,32 @@ import { TtsKeys } from "./tts-keys";
 import { UsagePanel } from "./usage-panel";
 
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+  const t = useT();
   return (
     <section className="grid gap-3">
       <div>
-        <h3 className="font-medium">{title}</h3>
-        {description && <p className="text-muted-foreground text-sm">{description}</p>}
+        <h3 className="font-medium">{t(title)}</h3>
+        {description && <p className="text-muted-foreground text-sm">{t(description)}</p>}
       </div>
       {children}
     </section>
   );
 }
 
-export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function SettingsDialog({
+  open,
+  onOpenChange,
+  initialTab = "geral",
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Sub-aba aberta ao abrir o diálogo (ex.: "ia" quando o upgrade sugere usar a própria chave). */
+  initialTab?: string;
+}) {
+  const t = useT();
+  const lang = useLang();
+  const locale = useLocale();
+  const setLocale = useSetLocale();
   const id = useId();
   const settings = useSettings();
   const queryClient = useQueryClient();
@@ -48,7 +65,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
   const { data: anki, refetch: refetchAnki, isFetching } = useAnkiStatus();
   const { mode } = useAnkiClient();
   const { data: knownWords = [] } = useKnownWords();
-  const [deckForWords, setDeckForWords] = useState("Inglês");
+  const [deckForWords, setDeckForWords] = useState(defaultVocabDeck(locale));
   const wordsFile = useRef<HTMLInputElement>(null);
   const backupFile = useRef<HTMLInputElement>(null);
 
@@ -61,29 +78,57 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="h-[min(92vh,780px)] content-start overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Configurações</DialogTitle>
+          <DialogTitle>{t("Configurações")}</DialogTitle>
           <DialogDescription>
             {config?.sharedData
-              ? "Seus dados ficam no seu PC: o PC e o celular veem as mesmas abas, histórico e conquistas. Chaves e preferências ficam em cada aparelho."
-              : "Tudo fica salvo só neste navegador. Não existe conta nem banco de dados no servidor."}
+              ? t(
+                  "Seus dados ficam no seu PC: o PC e o celular veem as mesmas abas, histórico e conquistas. Chaves e preferências ficam em cada aparelho.",
+                )
+              : t("Tudo fica salvo só neste navegador. Não existe conta nem banco de dados no servidor.")}
           </DialogDescription>
         </DialogHeader>
 
         {/* Sub-abas: o menu ficou grande demais para uma página só. */}
-        <Tabs defaultValue="geral" className="gap-4">
+        <Tabs key={initialTab} defaultValue={initialTab} className="gap-4">
           <TabsList className="sticky top-0 z-10 w-full">
-            <TabsTrigger value="geral">Geral</TabsTrigger>
-            <TabsTrigger value="ia">IA</TabsTrigger>
+            <TabsTrigger value="geral">{t("Geral")}</TabsTrigger>
+            <TabsTrigger value="ia">{t("IA")}</TabsTrigger>
             <TabsTrigger value="anki">Anki</TabsTrigger>
-            <TabsTrigger value="celular">Celular</TabsTrigger>
+            <TabsTrigger value="celular">{t("Celular")}</TabsTrigger>
           </TabsList>
           <TabsContent value="geral" className="grid gap-6 pt-2">
+            <Section
+              title="Idioma"
+              description="Idioma da interface e dos textos da IA. Os cards seguem o idioma de cada aba."
+            >
+              <Select
+                value={locale}
+                items={LOCALE_NAMES}
+                onValueChange={(value) => {
+                  if (isLocale(value) && value !== locale) setLocale(value);
+                }}
+              >
+                <SelectTrigger aria-label={t("Idioma")} className="w-56" data-testid="language-select">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {LOCALES.map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {LOCALE_NAMES[item]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Section>
+
+            <Separator />
+
             <Section title="Seu nome" description="Usado no cumprimento da tela Início.">
               <Input
-                aria-label="Seu nome"
+                aria-label={t("Seu nome")}
                 className="max-w-xs"
                 maxLength={40}
-                placeholder="Como você quer ser chamado?"
+                placeholder={t("Como você quer ser chamado?")}
                 value={settings.userName}
                 onChange={(event) => updateSettings({ userName: event.target.value })}
               />
@@ -106,7 +151,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                     )
                   }
                 >
-                  Exportar backup
+                  {t("Exportar backup")}
                 </Button>
                 <Button
                   variant="outline"
@@ -114,7 +159,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                   onClick={() => backupFile.current?.click()}
                   disabled={restore.isPending}
                 >
-                  Importar backup
+                  {t("Importar backup")}
                 </Button>
               </div>
               <input
@@ -145,7 +190,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                     updateSettings({ onboardingDone: false });
                   }}
                 >
-                  Abrir o guia de configuração
+                  {t("Abrir o guia de configuração")}
                 </Button>
               </div>
             </Section>
@@ -158,7 +203,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
               <ModelPicker
                 value={settings.generator}
                 onChange={(generator) => updateSettings({ generator })}
-                label="Gera com"
+                label={t("Gera com")}
               />
               <Label className="flex items-center gap-2 font-normal text-sm">
                 <Switch
@@ -171,13 +216,13 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                     })
                   }
                 />
-                Revisar os cards com um segundo modelo
+                {t("Revisar os cards com um segundo modelo")}
               </Label>
               {settings.reviewer && (
                 <ModelPicker
                   value={settings.reviewer}
                   onChange={(reviewer) => updateSettings({ reviewer })}
-                  label="Revisa com"
+                  label={t("Revisa com")}
                 />
               )}
             </Section>
@@ -186,7 +231,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
 
             <Section
               title="Chaves dos provedores"
-              description="Ficam só neste navegador e vão direto para o provedor a cada pedido; o servidor não guarda nenhuma."
+              description="Ficam guardadas só neste navegador. A cada pedido, a chave passa pelo servidor do Anki Studio até o provedor, sem ser guardada."
             >
               <div className="grid gap-2">
                 {PROVIDER_LIST.filter((provider) => !provider.keyless).map((provider) => {
@@ -198,7 +243,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                         <span className="font-medium">{provider.name}</span>
                         <CostMeter tier={provider.costTier} />
                         <span className="text-muted-foreground text-xs">
-                          {saved ? "· chave salva" : serverKey ? "· chave do servidor" : "· sem chave"}
+                          · {saved ? t("chave salva") : serverKey ? t("chave do servidor") : t("sem chave")}
                         </span>
                       </summary>
                       <div className="grid gap-2 pt-3">
@@ -211,7 +256,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                             className="justify-self-start"
                             onClick={() => setProviderKey(provider.id, "")}
                           >
-                            Remover chave
+                            {t("Remover chave")}
                           </Button>
                         )}
                       </div>
@@ -224,7 +269,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                   checked={settings.rememberKey}
                   onCheckedChange={(checked) => updateSettings({ rememberKey: checked })}
                 />
-                Lembrar as chaves neste navegador
+                {t("Lembrar as chaves neste navegador")}
               </Label>
               <PrivacyNotice />
             </Section>
@@ -251,25 +296,28 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
             >
               <div className="flex flex-wrap items-center gap-3 text-sm">
                 <span className={anki?.connected ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"}>
-                  {anki?.connected ? `Conectado · ${anki.decks.length} baralhos` : (anki?.error ?? "Desconectado")}
+                  {anki?.connected
+                    ? t("Conectado · {n} baralhos", { n: anki.decks.length })
+                    : t(anki?.error ?? "Desconectado")}
                 </span>
                 <span className="text-muted-foreground">
-                  · modo{" "}
+                  · {t("modo")}{" "}
                   {mode === "proxy"
-                    ? "local (via servidor)"
+                    ? t("local (via servidor)")
                     : mode === "auto"
-                      ? "automático (servidor ou navegador)"
-                      : "direto do navegador"}
+                      ? t("automático (servidor ou navegador)")
+                      : t("direto do navegador")}
                 </span>
                 <Button size="sm" variant="outline" onClick={() => refetchAnki()} disabled={isFetching}>
-                  {isFetching ? <Loader2Icon className="animate-spin" /> : null} Testar
+                  {isFetching ? <Loader2Icon className="animate-spin" /> : null} {t("Testar")}
                 </Button>
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="grid gap-1.5">
-                  <Label htmlFor={`${id}-anki-mode`}>Modo de conexão</Label>
+                  <Label htmlFor={`${id}-anki-mode`}>{t("Modo de conexão")}</Label>
                   <Select
                     value={settings.ankiMode}
+                    items={{ auto: t("Automático"), direct: t("Direto do navegador"), proxy: t("Via servidor local") }}
                     onValueChange={(value) => {
                       if (value === "auto" || value === "direct" || value === "proxy") {
                         updateSettings({ ankiMode: value });
@@ -280,16 +328,16 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="auto">Automático</SelectItem>
-                      <SelectItem value="direct">Direto do navegador</SelectItem>
+                      <SelectItem value="auto">{t("Automático")}</SelectItem>
+                      <SelectItem value="direct">{t("Direto do navegador")}</SelectItem>
                       <SelectItem value="proxy" disabled={!config?.ankiProxyEnabled}>
-                        Via servidor local
+                        {t("Via servidor local")}
                       </SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="grid gap-1.5">
-                  <Label htmlFor={`${id}-anki-url`}>Endereço do AnkiConnect</Label>
+                  <Label htmlFor={`${id}-anki-url`}>{t("Endereço do AnkiConnect")}</Label>
                   <Input
                     id={`${id}-anki-url`}
                     value={settings.ankiUrl}
@@ -297,7 +345,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                   />
                 </div>
                 <div className="grid gap-1.5">
-                  <Label htmlFor={`${id}-anki-key`}>Chave do AnkiConnect (opcional)</Label>
+                  <Label htmlFor={`${id}-anki-key`}>{t("Chave do AnkiConnect (opcional)")}</Label>
                   <Input
                     id={`${id}-anki-key`}
                     type="password"
@@ -311,11 +359,11 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                   checked={settings.autoSyncAnkiWeb}
                   onCheckedChange={(checked) => updateSettings({ autoSyncAnkiWeb: checked })}
                 />
-                Sincronizar com o AnkiWeb depois de enviar (os cards aparecem no celular)
+                {t("Sincronizar com o AnkiWeb depois de enviar (os cards aparecem no celular)")}
               </Label>
               {!anki?.connected && (
                 <details className="rounded-lg bg-muted/60 p-3 text-sm" open>
-                  <summary className="cursor-pointer font-medium">Passo a passo: instalar o AnkiConnect</summary>
+                  <summary className="cursor-pointer font-medium">{t("Passo a passo: instalar o AnkiConnect")}</summary>
                   <AnkiSetupGuide mode={mode} className="mt-4" liveCheck />
                 </details>
               )}
@@ -325,7 +373,10 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
 
             <Section
               title="Vocabulário conhecido"
-              description={`${knownWords.length.toLocaleString("pt-BR")} palavras. As abas com i+1 usam essa lista para montar frases em que só a palavra nova é desconhecida.`}
+              description={t(
+                "{n} palavras. As abas com i+1 usam essa lista para montar frases em que só a palavra nova é desconhecida.",
+                { n: knownWords.length.toLocaleString(lang) },
+              )}
             >
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -334,11 +385,11 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                   onClick={() => wordsFile.current?.click()}
                   disabled={importWords.isPending}
                 >
-                  Importar de um .txt
+                  {t("Importar de um .txt")}
                 </Button>
                 <div className="flex gap-2">
                   <Input
-                    aria-label="Baralho de onde importar palavras"
+                    aria-label={t("Baralho de onde importar palavras")}
                     className="h-7 w-40"
                     list={`${id}-word-decks`}
                     value={deckForWords}
@@ -355,7 +406,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                     disabled={!anki?.connected || importWords.isPending}
                     onClick={() => importWords.mutate({ kind: "deck", deckName: deckForWords })}
                   >
-                    {importWords.isPending ? <Loader2Icon className="animate-spin" /> : null} Importar do baralho
+                    {importWords.isPending ? <Loader2Icon className="animate-spin" /> : null} {t("Importar do baralho")}
                   </Button>
                 </div>
                 <Button
@@ -363,12 +414,12 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                   size="sm"
                   disabled={knownWords.length === 0}
                   onClick={async () => {
-                    if (!window.confirm("Apagar todo o vocabulário conhecido?")) return;
+                    if (!window.confirm(t("Apagar todo o vocabulário conhecido?"))) return;
                     await db.clearKnownWords();
                     await invalidateAll();
                   }}
                 >
-                  Limpar
+                  {t("Limpar")}
                 </Button>
               </div>
               <input

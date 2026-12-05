@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangleIcon, Loader2Icon, RefreshCwIcon, ShieldCheckIcon } from "lucide-react";
+import { useT } from "@/components/app/common/i18n-provider";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { applySuggestion, countReviews, type ReviewState } from "@/lib/review";
@@ -15,6 +16,7 @@ export function ReviewerPanel({
   onChange: (updater: (review: ReviewState) => ReviewState) => void;
   onRunReview?: () => void;
 }) {
+  const t = useT();
   const reviewer = review.reviewer;
   if (!reviewer) return null;
 
@@ -22,9 +24,9 @@ export function ReviewerPanel({
     return (
       <Alert data-testid="reviewer-panel">
         <Loader2Icon className="animate-spin" />
-        <AlertTitle>Revisando com {reviewer.label}…</AlertTitle>
+        <AlertTitle>{t("Revisando com {model}…", { model: reviewer.label })}</AlertTitle>
         <AlertDescription>
-          Um segundo modelo está conferindo cada card. Você já pode ir olhando a lista.
+          {t("Um segundo modelo está conferindo cada card. Você já pode ir olhando a lista.")}
         </AlertDescription>
       </Alert>
     );
@@ -34,12 +36,12 @@ export function ReviewerPanel({
     return (
       <Alert variant="destructive" data-testid="reviewer-panel">
         <AlertTriangleIcon />
-        <AlertTitle>A revisão não rodou</AlertTitle>
-        <AlertDescription>{reviewer.error}</AlertDescription>
+        <AlertTitle>{t("A revisão não rodou")}</AlertTitle>
+        <AlertDescription>{reviewer.error ? t(reviewer.error) : null}</AlertDescription>
         {onRunReview && (
           <AlertAction>
             <Button size="sm" variant="outline" onClick={onRunReview}>
-              Tentar de novo
+              {t("Tentar de novo")}
             </Button>
           </AlertAction>
         )}
@@ -55,13 +57,13 @@ export function ReviewerPanel({
   return (
     <Alert className="border-emerald-500/30 bg-emerald-500/5" data-testid="reviewer-panel">
       <ShieldCheckIcon className="text-emerald-600 dark:text-emerald-400" />
-      <AlertTitle>Revisado por {reviewer.label}</AlertTitle>
+      <AlertTitle>{t("Revisado por {model}", { model: reviewer.label })}</AlertTitle>
       <AlertDescription className="grid gap-1">
         <span>
-          {counts.ok} {counts.ok === 1 ? "card aprovado" : "cards aprovados"}
-          {counts.fix > 0 && ` · ${counts.fix} com sugestão de ajuste`}
-          {counts.remove > 0 && ` · ${counts.remove} para descartar`}
-          {counts.pending === 0 && counts.ok > 0 && " · nada pendente"}
+          {counts.ok === 1 ? t("1 card aprovado") : t("{n} cards aprovados", { n: counts.ok })}
+          {counts.fix > 0 && ` · ${t("{n} com sugestão de ajuste", { n: counts.fix })}`}
+          {counts.remove > 0 && ` · ${t("{n} para descartar", { n: counts.remove })}`}
+          {counts.pending === 0 && counts.ok > 0 && ` · ${t("nada pendente")}`}
         </span>
         {reviewer.summary && <span className="text-muted-foreground">{reviewer.summary}</span>}
       </AlertDescription>
@@ -80,12 +82,12 @@ export function ReviewerPanel({
               }))
             }
           >
-            Aplicar as {fixable.length} correções
+            {t("Aplicar as {n} correções", { n: fixable.length })}
           </Button>
         )}
         {onRunReview && (
           <Button size="sm" variant="ghost" onClick={onRunReview}>
-            <RefreshCwIcon /> Revisar de novo
+            <RefreshCwIcon /> {t("Revisar de novo")}
           </Button>
         )}
       </AlertAction>

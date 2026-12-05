@@ -3,7 +3,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { FileTextIcon, LinkIcon, Loader2Icon, SparklesIcon, UploadIcon, XIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
-import { toast } from "sonner";
+import { useLang, useT } from "@/components/app/common/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { api } from "@/lib/client/api";
 import { readStudyFile } from "@/lib/client/files";
 import { updateSettings, useSettings } from "@/lib/client/settings";
+import { toast } from "@/lib/client/toast";
 import { MAX_MATERIAL_CHARS, MAX_WORDS_PER_REQUEST } from "@/lib/schemas/api";
 import { SOURCE_LABELS, type SourceKind, type Tab } from "@/lib/schemas/tab";
 import { generationMaterialError, parseWordList } from "@/lib/shared/text";
@@ -32,8 +33,6 @@ interface LoadedSource {
   text: string;
 }
 
-const formatChars = (count: number) => `${count.toLocaleString("pt-BR")} caracteres`;
-
 export function MaterialInput({
   tab,
   isGenerating,
@@ -43,6 +42,9 @@ export function MaterialInput({
   isGenerating: boolean;
   onGenerate: (draft: GenerationDraft) => void;
 }) {
+  const t = useT();
+  const lang = useLang();
+  const formatChars = (count: number) => t("{n} caracteres", { n: count.toLocaleString(lang) });
   const id = useId();
   const settings = useSettings();
   const [source, setSource] = useState<SourceKind>(tab.sources[0] ?? "text");
@@ -75,7 +77,7 @@ export function MaterialInput({
     switch (source) {
       case "text":
         return text.trim().length >= 20
-          ? { mode: "material", material: text.trim(), words: [], sourceLabel: "Texto colado" }
+          ? { mode: "material", material: text.trim(), words: [], sourceLabel: t("Texto colado") }
           : "Cole um texto com pelo menos algumas frases.";
       case "pdf":
         return file
@@ -89,7 +91,7 @@ export function MaterialInput({
       case "wordlist":
         if (words.length === 0) return "Digite pelo menos uma palavra.";
         if (words.length > MAX_WORDS_PER_REQUEST) return `Máximo de ${MAX_WORDS_PER_REQUEST} palavras por vez.`;
-        return { mode: "wordlist", material: notes.trim(), words, sourceLabel: "Lista de palavras" };
+        return { mode: "wordlist", material: notes.trim(), words, sourceLabel: t("Lista de palavras") };
     }
   }
 
@@ -123,12 +125,12 @@ export function MaterialInput({
             onValueChange={(value) => value[0] && setSource(value[0] as SourceKind)}
             variant="outline"
             size="sm"
-            aria-label="Fonte do material"
+            aria-label={t("Fonte do material")}
             className="flex-wrap"
           >
             {tab.sources.map((kind) => (
               <ToggleGroupItem key={kind} value={kind}>
-                {SOURCE_LABELS[kind]}
+                {t(SOURCE_LABELS[kind])}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
@@ -136,10 +138,10 @@ export function MaterialInput({
 
         {source === "text" && (
           <Textarea
-            aria-label="Material de estudo"
+            aria-label={t("Material de estudo")}
             rows={9}
             value={text}
-            placeholder="Cole aqui suas anotações, um resumo, a transcrição de uma aula ou um trecho de livro."
+            placeholder={t("Cole aqui suas anotações, um resumo, a transcrição de uma aula ou um trecho de livro.")}
             onChange={(event) => setText(event.target.value)}
           />
         )}
@@ -151,10 +153,10 @@ export function MaterialInput({
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium text-sm">{file.title}</p>
                 <p className="text-muted-foreground text-xs">
-                  {formatChars(file.text.length)} extraídos no seu navegador
+                  {t("{chars} extraídos no seu navegador", { chars: formatChars(file.text.length) })}
                 </p>
               </div>
-              <Button variant="ghost" size="icon-sm" aria-label="Remover arquivo" onClick={() => setFile(null)}>
+              <Button variant="ghost" size="icon-sm" aria-label={t("Remover arquivo")} onClick={() => setFile(null)}>
                 <XIcon />
               </Button>
             </div>
@@ -183,10 +185,10 @@ export function MaterialInput({
                 <UploadIcon className="size-6 text-muted-foreground" />
               )}
               <span className="font-medium text-sm">
-                {readFile.isPending ? "Lendo o arquivo…" : "Arraste um PDF, TXT ou MD, ou clique para escolher"}
+                {readFile.isPending ? t("Lendo o arquivo…") : t("Arraste um PDF, TXT ou MD, ou clique para escolher")}
               </span>
               <span className="text-muted-foreground text-xs">
-                O arquivo é lido no seu navegador e não é enviado ao servidor.
+                {t("O arquivo é lido no seu navegador e não é enviado ao servidor.")}
               </span>
             </button>
           ))}
@@ -212,16 +214,16 @@ export function MaterialInput({
               }}
             >
               <Input
-                aria-label={source === "youtube" ? "Link do vídeo" : "Link da página"}
+                aria-label={source === "youtube" ? t("Link do vídeo") : t("Link da página")}
                 value={link}
-                placeholder={source === "youtube" ? "https://youtube.com/watch?v=..." : "https://exemplo.com/artigo"}
+                placeholder={source === "youtube" ? "https://youtube.com/watch?v=..." : t("https://exemplo.com/artigo")}
                 onChange={(event) => {
                   setLink(event.target.value);
                   setLinked(null);
                 }}
               />
               <Button type="submit" variant="secondary" disabled={!link.trim() || fetchLink.isPending}>
-                {fetchLink.isPending ? <Loader2Icon className="animate-spin" /> : <LinkIcon />} Buscar
+                {fetchLink.isPending ? <Loader2Icon className="animate-spin" /> : <LinkIcon />} {t("Buscar")}
               </Button>
             </form>
             {linked && (
@@ -237,14 +239,15 @@ export function MaterialInput({
         {source === "wordlist" && (
           <div className="grid gap-1.5">
             <Textarea
-              aria-label="Lista de palavras"
+              aria-label={t("Lista de palavras")}
               rows={6}
               value={wordsRaw}
-              placeholder={"Uma por linha ou separadas por vírgula:\nthroughput\nactually, attend\nspill the beans"}
+              placeholder={t("Uma por linha ou separadas por vírgula:\nthroughput\nactually, attend\nspill the beans")}
               onChange={(event) => setWordsRaw(event.target.value)}
             />
             <p className="text-muted-foreground text-xs">
-              {words.length} {words.length === 1 ? "palavra" : "palavras"} · máximo de {MAX_WORDS_PER_REQUEST} por vez
+              {words.length === 1 ? t("1 palavra") : t("{n} palavras", { n: words.length })} ·{" "}
+              {t("máximo de {max} por vez", { max: MAX_WORDS_PER_REQUEST })}
             </p>
           </div>
         )}
@@ -253,8 +256,8 @@ export function MaterialInput({
           <div className="grid gap-1.5">
             <Label htmlFor={`${id}-notes`} className="text-muted-foreground text-xs">
               {source === "wordlist"
-                ? "Contexto opcional (onde você viu as palavras)"
-                : "Observações opcionais para a IA"}
+                ? t("Contexto opcional (onde você viu as palavras)")
+                : t("Observações opcionais para a IA")}
             </Label>
             <Textarea id={`${id}-notes`} rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} />
           </div>
@@ -267,14 +270,14 @@ export function MaterialInput({
                 checked={settings.saveContext}
                 onCheckedChange={(checked) => updateSettings({ saveContext: checked })}
               />
-              Guardar na biblioteca de contexto da aba
+              {t("Guardar na biblioteca de contexto da aba")}
             </Label>
           ) : (
             <span />
           )}
           <Button size="lg" onClick={submit} disabled={isGenerating} data-testid="generate">
             {isGenerating ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
-            {isGenerating ? "Gerando cards…" : "Gerar cards"}
+            {isGenerating ? t("Gerando cards…") : t("Gerar cards")}
           </Button>
         </div>
       </CardContent>

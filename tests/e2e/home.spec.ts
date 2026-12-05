@@ -119,7 +119,8 @@ test("sem Anki: aviso na Início abre o passo a passo do AnkiConnect", async ({ 
   const dialog = page.getByRole("dialog", { name: "Conectar o Anki em 2 minutos" });
   await expect(dialog.getByTestId("anki-setup-guide")).toContainText("Obter complementos");
   await expect(dialog.getByText("2055492159").first()).toBeVisible();
-  await expect(dialog.getByTestId("anki-live-check")).toContainText("Esperando o Anki");
+  await expect(dialog.getByTestId("local-network-callout")).toBeVisible();
+  await expect(dialog.getByTestId("anki-live-check")).toContainText("Já instalei, verificar agora");
 });
 
 test("healthcheck e página 404 customizada respondem corretamente", async ({ page, request }) => {
@@ -138,4 +139,82 @@ test("configurações: aba Anki exibe seletor de modo de conexão", async ({ pag
   await page.getByRole("button", { name: "Configurações" }).click();
   await page.getByRole("tab", { name: "Anki" }).click();
   await expect(page.getByLabel("Modo de conexão")).toBeVisible();
+});
+
+test("no Início vazio, os três modelos abrem exemplos e os números indisponíveis ficam ocultos", async ({ page }) => {
+  await mockBackend(page, { anki: false, serverKey: false });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByLabel("O que você aprendeu")).toBeVisible();
+
+  for (const label of [/Estudo geral/, /Idioma i\+1/, /Dos meus baralhos do Anki/]) {
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          const open = indexedDB.open("anki-studio");
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const db = open.result;
+            const tx = db.transaction("tabs", "readwrite");
+            tx.objectStore("tabs").clear();
+            tx.oncomplete = () => {
+              db.close();
+              resolve();
+            };
+            tx.onerror = () => reject(tx.error);
+          };
+        }),
+    );
+    await page.reload();
+    const empty = page.getByTestId("home-empty");
+    await expect(empty.getByRole("button")).toHaveCount(3);
+    await expect(page.getByText("Cards criados", { exact: true })).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await empty.getByRole("button", { name: label }).click();
+    await expect(page.getByTestId("sample-review")).toBeVisible();
+    await expect(page.getByTestId("inline-key-card")).toBeHidden();
+  }
+
+  await page.getByRole("button", { name: "Início", exact: true }).click();
+  const picker = page.getByLabel("Aba de destino");
+  await expect(picker).toBeDisabled();
+  await expect(picker).toHaveValue("estudo-geral");
+});
+
+test("a captura permite escolher a aba de destino", async ({ page }) => {
+  const { generateBodies } = await mockBackend(page);
+  await page.goto("/");
+  await page.getByLabel("Aba de destino").selectOption({ label: "Estudo geral" });
+  await page.getByLabel("O que você aprendeu").fill("A concentração de solutos altera a passagem de água por osmose.");
+  await page.getByTestId("quick-capture-send").click();
+  await expect(page.getByRole("heading", { name: "Estudo geral" })).toBeVisible();
+  await expect(page.getByTestId("plan-review")).toBeVisible();
+  expect(generateBodies[0]?.tab).toMatchObject({ id: "estudo-geral" });
+});
+
+test("o rodapé apresenta GitHub Sponsors e mostra Pix apenas em português quando configurado", async ({ page }) => {
+  await mockBackend(page);
+  await page.goto("/");
+  const support = page.getByRole("navigation", { name: "Apoie o projeto" });
+  await expect(support.getByRole("link", { name: "GitHub Sponsors" })).toHaveAttribute(
+    "href",
+    "https://github.com/sponsors/pedrohper",
+  );
+  const pix = support.getByRole("button", { name: "Pix", exact: true });
+  const key = process.env.NEXT_PUBLIC_PIX_KEY?.trim();
+  if (key) {
+    await pix.click();
+    await expect(page.getByRole("dialog", { name: "Apoie com Pix" })).toContainText(`Chave Pix: ${key}`);
+    await page.keyboard.press("Escape");
+  } else {
+    await expect(pix).toBeHidden();
+  }
+
+  await page.getByRole("button", { name: "Configurações" }).click();
+  await page.getByTestId("language-select").click();
+  await page.getByRole("option", { name: "English" }).click();
+  await page.keyboard.press("Escape");
+  const englishSupport = page.getByRole("navigation", { name: "Support the project" });
+  await expect(englishSupport.getByRole("link", { name: "GitHub Sponsors" })).toBeVisible();
+  await expect(englishSupport.getByRole("button", { name: "Pix", exact: true })).toBeHidden();
 });

@@ -47,5 +47,10 @@ export const backupSchema = z.object({
   contexts: z.array(contextEntrySchema).default([]),
   history: z.array(historyEntrySchema).default([]),
   knownWords: z.array(z.string()).default([]),
+  /**
+   * Revisões em andamento (opcional: backups antigos não têm). Cada item é
+   * validado na importação com o schema de rascunho, que importa deste arquivo.
+   */
+  reviewDrafts: z.array(z.unknown()).default([]),
 });
 export type Backup = z.infer<typeof backupSchema>;

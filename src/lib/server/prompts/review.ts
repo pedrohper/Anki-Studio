@@ -24,7 +24,7 @@ O que conferir
 
 Veredito por card
 - "ok": sem problemas relevantes. Não sugira mudanças cosméticas.
-- "fix": tem um problema real. Explique em "issues" (frases curtas, em português) e dê em "suggestion" a versão corrigida completa (front e back), mudando o mínimo necessário.
+- "fix": tem um problema real. Explique em "issues" (frases curtas, em (português do Brasil, a menos que a instrução LANGUAGE no fim diga outro idioma)) e dê em "suggestion" a versão corrigida completa (front e back), mudando o mínimo necessário.
 - "remove": só para cards duplicados, triviais demais ou fora do assunto do material.
 - Se a pergunta é boa mas a resposta está errada ou incompleta, use "fix" e corrija a resposta com base no material. Prefira corrigir a descartar.
 

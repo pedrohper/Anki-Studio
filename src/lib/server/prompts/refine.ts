@@ -19,7 +19,7 @@ Como decidir
 - Se não houver padrão claro, responda shouldChange=false.
 - Se houver, faça mudanças mínimas e específicas no prompt atual, mantendo a estrutura e tudo que já funciona.
 - Não adicione regras de formato de saída, JSON, HTML ou baralho: a plataforma já cuida disso.
-- O prompt final deve ter no máximo 3.500 caracteres, em português do Brasil.
+- O prompt final deve ter no máximo 3.500 caracteres, em (português do Brasil, a menos que a instrução LANGUAGE no fim diga outro idioma).
 
 Responda somente JSON:
 { "shouldChange": true, "proposedPrompt": "prompt completo revisado", "changes": ["mudança 1 explicada em linguagem simples", "..."] }`;

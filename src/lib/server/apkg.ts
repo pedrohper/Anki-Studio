@@ -187,6 +187,7 @@ export async function buildApkg(
   cards: ApkgCard[],
   media: ApkgMedia[] = [],
   sourceLabel = "",
+  sourceWord = "Fonte",
 ): Promise<Uint8Array> {
   const filenames = new Set(media.map(({ filename }) => filename));
   for (const [index, card] of cards.entries()) {
@@ -251,7 +252,7 @@ export async function buildApkg(
         isCloze ? CLOZE_MODEL_ID : BASIC_MODEL_ID,
         nowSec,
         tags,
-        `${front}\u001f${withCardSource(card.back, sourceLabel)}`,
+        `${front}\u001f${withCardSource(card.back, sourceLabel, sourceWord)}`,
         stripHtml(front),
         checksum(front),
       ]);

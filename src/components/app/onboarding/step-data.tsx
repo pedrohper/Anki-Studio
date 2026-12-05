@@ -2,10 +2,12 @@
 
 import { BookOpenIcon, DatabaseIcon, FileUpIcon, Loader2Icon } from "lucide-react";
 import { forwardRef, useRef, useState } from "react";
+import { useLang, useLocale, useT } from "@/components/app/common/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useImportBackup, useImportWords } from "@/hooks/use-data-import";
 import { useAnkiStatus, useKnownWords } from "@/hooks/use-studio";
+import { defaultVocabDeck } from "@/lib/default-tabs";
 import { StepHeader } from "./step-header";
 
 function OptionCard({
@@ -19,6 +21,7 @@ function OptionCard({
   description: string;
   children: React.ReactNode;
 }) {
+  const t = useT();
   return (
     <section className="grid content-start gap-4 rounded-xl border bg-card p-5">
       <div className="flex items-start gap-3">
@@ -26,8 +29,8 @@ function OptionCard({
           <Icon className="size-4.5" />
         </span>
         <div className="grid gap-0.5">
-          <h3 className="font-medium">{title}</h3>
-          <p className="text-muted-foreground text-sm">{description}</p>
+          <h3 className="font-medium">{t(title)}</h3>
+          <p className="text-muted-foreground text-sm">{t(description)}</p>
         </div>
       </div>
       {children}
@@ -36,9 +39,12 @@ function OptionCard({
 }
 
 export const StepData = forwardRef<HTMLHeadingElement>(function StepData(_props, ref) {
+  const t = useT();
+  const lang = useLang();
+  const locale = useLocale();
   const backupInput = useRef<HTMLInputElement>(null);
   const wordsInput = useRef<HTMLInputElement>(null);
-  const [deckName, setDeckName] = useState("Inglês");
+  const [deckName, setDeckName] = useState(defaultVocabDeck(locale));
   const restore = useImportBackup();
   const importWords = useImportWords();
   const { data: anki } = useAnkiStatus();
@@ -61,12 +67,18 @@ export const StepData = forwardRef<HTMLHeadingElement>(function StepData(_props,
           description="Arquivo .json exportado nas Configurações (abas, biblioteca, histórico e vocabulário)."
         >
           <Button variant="outline" onClick={() => backupInput.current?.click()} disabled={restore.isPending}>
-            {restore.isPending ? <Loader2Icon className="animate-spin" /> : <FileUpIcon />} Escolher arquivo de backup
+            {restore.isPending ? <Loader2Icon className="animate-spin" /> : <FileUpIcon />}{" "}
+            {t("Escolher arquivo de backup")}
           </Button>
           {restore.data && (
             <output className="block text-emerald-700 text-sm dark:text-emerald-400">
-              ✓ {restore.data.tabs} abas, {restore.data.contexts} materiais, {restore.data.history} cards e{" "}
-              {restore.data.knownWords.toLocaleString("pt-BR")} palavras importados.
+              ✓{" "}
+              {t("{tabs} abas, {contexts} materiais, {history} cards e {words} palavras importados.", {
+                tabs: restore.data.tabs,
+                contexts: restore.data.contexts,
+                history: restore.data.history,
+                words: restore.data.knownWords.toLocaleString(lang),
+              })}
             </output>
           )}
           <input
@@ -74,7 +86,7 @@ export const StepData = forwardRef<HTMLHeadingElement>(function StepData(_props,
             type="file"
             accept=".json,application/json"
             className="hidden"
-            aria-label="Arquivo de backup"
+            aria-label={t("Arquivo de backup")}
             onChange={(event) => {
               const file = event.target.files?.[0];
               if (file) restore.mutate(file);
@@ -86,16 +98,18 @@ export const StepData = forwardRef<HTMLHeadingElement>(function StepData(_props,
         <OptionCard
           icon={BookOpenIcon}
           title="Vocabulário conhecido"
-          description={`${knownWords.length.toLocaleString("pt-BR")} palavras hoje. Usado pelas abas com o método i+1.`}
+          description={t("{n} palavras hoje. Usado pelas abas com o método i+1.", {
+            n: knownWords.length.toLocaleString(lang),
+          })}
         >
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => wordsInput.current?.click()} disabled={importWords.isPending}>
-              Importar de um .txt
+              {t("Importar de um .txt")}
             </Button>
             {anki?.connected && (
               <div className="flex min-w-0 flex-1 gap-2">
                 <Input
-                  aria-label="Baralho de onde importar palavras"
+                  aria-label={t("Baralho de onde importar palavras")}
                   list="onboarding-word-decks"
                   className="min-w-0"
                   value={deckName}
@@ -111,7 +125,7 @@ export const StepData = forwardRef<HTMLHeadingElement>(function StepData(_props,
                   disabled={!deckName.trim() || importWords.isPending}
                   onClick={() => importWords.mutate({ kind: "deck", deckName })}
                 >
-                  {importWords.isPending && <Loader2Icon className="animate-spin" />} Ler do baralho
+                  {importWords.isPending && <Loader2Icon className="animate-spin" />} {t("Ler do baralho")}
                 </Button>
               </div>
             )}
@@ -121,7 +135,7 @@ export const StepData = forwardRef<HTMLHeadingElement>(function StepData(_props,
             type="file"
             accept=".txt,text/plain"
             className="hidden"
-            aria-label="Arquivo de palavras"
+            aria-label={t("Arquivo de palavras")}
             onChange={(event) => {
               const file = event.target.files?.[0];
               if (file) importWords.mutate({ kind: "file", file });

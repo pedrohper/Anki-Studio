@@ -1,6 +1,8 @@
 "use client";
 
 import type { ZodType, z } from "zod";
+import { openUpgradeDialog } from "@/components/app/billing/upgrade-events";
+import { tc } from "@/lib/i18n/client";
 import type { ModelRef, ProviderId } from "@/lib/llm/providers";
 import {
   type AccessStatus,
@@ -82,16 +84,17 @@ async function sendWithMethod(
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   }).catch(() => {
-    throw new ApiRequestError("Sem conexão com o servidor.", 0, "offline");
+    throw new ApiRequestError(tc("Sem conexão com o servidor."), 0, "offline");
   });
 
   recordUsageHeader(response.headers.get("x-llm-usage"), notifyUsage);
   if (!response.ok) {
-    let message = `Erro ${response.status}`;
+    let message = tc("Erro {status}", { status: response.status });
     let code: string | undefined;
     try {
       const data = (await response.json()) as { error?: { message?: string; code?: string } };
-      message = data.error?.message ?? message;
+      // O servidor responde em português; a tradução acontece aqui, num ponto só.
+      message = data.error?.message ? tc(data.error.message) : message;
       code = data.error?.code;
     } catch {
       // resposta sem JSON
@@ -100,6 +103,10 @@ async function sendWithMethod(
     if (code === "unauthorized" && typeof window !== "undefined" && window.location.pathname !== "/entrar") {
       window.location.assign(`/entrar?voltar=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     }
+    // Plano Pro (modo hosted, sem chave própria): pede login ou oferece assinatura/usar a própria chave.
+    if (!apiKey && response.status === 401 && code === "auth_required") openUpgradeDialog("auth_required");
+    if (!apiKey && response.status === 402 && code === "insufficient_credits")
+      openUpgradeDialog("insufficient_credits");
     throw new ApiRequestError(message, response.status, code);
   }
   return response;

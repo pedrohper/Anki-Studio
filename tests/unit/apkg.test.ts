@@ -37,6 +37,8 @@ describe("buildApkg", () => {
     const response = await exportApkg(
       new Request("http://localhost/api/apkg", {
         method: "POST",
+        // O rótulo "Fonte" segue o idioma da interface, lido do cookie.
+        headers: { cookie: "anki-studio-lang=pt" },
         body: JSON.stringify({
           deckName: "Cálculo",
           sourceLabel: "Capítulo <1>",
